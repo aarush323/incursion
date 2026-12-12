@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["skill", "signal", "outcome"],
+  "properties": {
+    "skill": {"enum": ["redis","python","sql","testing","caching","graphs","ml"]},
+    "signal": {"enum": ["test_run","workflow","change","review","check","submission","notebook","model"]},
+    "outcome": {"enum": ["passed","failed","merged","reviewed","accepted","observed","unknown"]}
+  }
+}

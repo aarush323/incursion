@@ -1,0 +1,38 @@
+{
+  "description": "Design vectors for contract verification. Never import expected outputs as product data.",
+  "role": [
+    {"skill":"debugging","weight":40,"target":3,"required":true},
+    {"skill":"automated_testing","weight":35,"target":2,"required":false},
+    {"skill":"release_engineering","weight":25,"target":2,"required":true}
+  ],
+  "scoring": [
+    {"levels":[3,1,null],"coverage":75,"low":57.5,"high":82.5,"score":null},
+    {"levels":[3,null,null],"coverage":40,"low":40,"high":100,"score":null},
+    {"levels":[3,1,2],"coverage":100,"low":82.5,"high":82.5,"score":82.5},
+    {"levels":[null,null,null],"coverage":0,"low":0,"high":100,"score":null},
+    {"levels":[4,4,4],"coverage":100,"low":100,"high":100,"score":100},
+    {"levels":[0,1,1],"coverage":100,"low":30,"high":30,"score":30},
+    {"levels":[1,2,1],"coverage":100,"low":60.8,"high":60.8,"score":60.8}
+  ],
+  "weights": [
+    {"priorities":[5,3,1],"locked":[null,null,null],"expected":[55,33,12]},
+    {"priorities":[5,3,1],"locked":[40,null,null],"expected":[40,45,15]},
+    {"priorities":[5,3,1],"locked":[99,null,null],"expected":"invalid"}
+  ],
+  "claims": [
+    {"metric":"latency","statistic":"p95","baseline":200,"observed":120,"same_context":true,"claimed_reduction":40,"expected":"supported"},
+    {"metric":"latency","statistic":"p95","baseline":200,"observed":120,"same_context":false,"claimed_reduction":40,"expected":"insufficient"},
+    {"metric":"latency","statistic":"p95","baseline":0,"observed":120,"same_context":true,"claimed_reduction":40,"expected":"insufficient"}
+  ],
+  "cohort": [
+    {"eligible":4,"matched":4,"expected":"suppressed"},
+    {"eligible":5,"matched":5,"expected":"ok"},
+    {"eligible":6,"matched":5,"expected":"suppressed"},
+    {"eligible":12,"matched":7,"expected":"ok"}
+  ],
+  "disclosure": [
+    {"audience":"A","requester":"A","active":true,"fields":["name"],"expected":["name"]},
+    {"audience":"A","requester":"B","active":true,"fields":["name"],"expected":[]},
+    {"audience":"A","requester":"A","active":false,"fields":["name","college"],"expected":[]}
+  ]
+}
