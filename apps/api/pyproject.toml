@@ -1,0 +1,31 @@
+[project]
+name = "fieldmark-api"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "fastapi>=0.121",
+  "uvicorn[standard]",
+  "fastapi-users[sqlalchemy]>=14",
+  "psycopg[binary]>=3.2",
+  "sqlmodel>=0.0.24",
+  "alembic",
+  "pydantic-settings",
+  "cryptography",
+  "pypdf",
+  "pypdfium2",
+  "pillow",
+  "zxing-cpp",
+  "httpx",
+  "python-multipart",
+  "langgraph",
+  "pgvector",
+  "qrcode",
+  "playwright",
+  "pyjwt[crypto]",
+  "jwcrypto>=1.6.3",
+  "sd-jwt==0.10.4",
+  "pytesseract>=0.3.13",
+  "pypi-attestations>=0.0.32",
+]
+[dependency-groups]
+dev = ["ruff","pytest","pytest-asyncio"]

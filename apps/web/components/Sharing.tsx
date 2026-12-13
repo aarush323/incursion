@@ -1,0 +1,512 @@
+'use client'
+import { useState } from 'react'
+import { api, label, sourceName, time, useRead, useTask } from '../lib/api'
+import type { Card, Invitation, Projection, Report } from '../lib/types'
+import { createHolder, present, storeDisclosures } from '../lib/wallet'
+import { CopyButton, Dialog, Loading, Notice, Status } from './Common'
+
+type Preview = { preview_id: string; digest: string; projection: Projection }
+type IdentityRequest = {
+  id: string
+  card_id: string
+  fields: string[]
+  role: string
+  organization: string
+  purpose: string
+  status: string
+  expires: string
+}
+type Challenge = { audience: string; nonce: string; fields: string[] }
+
+function toggle(list: string[], field: string) {
+  return list.includes(field)
+    ? list.filter((item) => item !== field)
+    : [...list, field]
+}
+
+function Summary({ projection: p }: { projection: Projection }) {
+  const a = p.assessment
+  return (
+    <>
+      <p>
+        <strong>
+          {p.audience === 'public'
+            ? 'Anyone with this link'
+            : p.organization + ' · ' + p.role + ' · v' + p.version}
+        </strong>
+      </p>
+      <p>
+        {p.synthetic ? 'Synthetic evidence' : 'Collected evidence'} ·{' '}
+        {p.partial ? 'Partial coverage' : 'Collection complete'} ·{' '}
+        <Status value={p.status} />
+      </p>
+      <ul className="plainList">
+        {p.skills.map((s) => (
+          <li key={s.skill}>
+            {label(s.skill)} · level {s.level} · {s.basis} ·{' '}
+            {s.independent_count} independent units
+            <br />
+            {s.sources
+              .map((t) =>
+                [
+                  sourceName(t.source),
+                  label(t.stream),
+                  label(t.authority),
+                ].join(' / '),
+              )
+              .join(', ')}
+          </li>
+        ))}
+      </ul>
+      {!p.skills.length && <p>Status only. No skills are endorsed.</p>}
+      {a && (
+        <>
+          <p>
+            Role coverage {a.coverage}% ·{' '}
+            {a.score === null
+              ? 'Range ' + a.points_low + '–' + a.points_high
+              : 'Score ' + a.score}{' '}
+            / 100 · Cutoff {label(a.cutoff_state)}
+          </p>
+          {a.strength && (
+            <p>
+              Strength · {label(a.strength.skill)} at level {a.strength.level}
+            </p>
+          )}
+          {a.rows.map((row) => (
+            <p key={row.skill}>
+              {label(row.skill)} · {row.required ? 'Required' : 'Optional'} ·
+              Target {row.target} · Weight {row.weight}% ·{' '}
+              {row.points === null ? 'Unknown' : row.points + ' points'}
+            </p>
+          ))}
+        </>
+      )}
+      <p>Expires {time(new Date(p.expires * 1000).toISOString())}</p>
+    </>
+  )
+}
+
+function Share({
+  id,
+  applications,
+  close,
+  issued,
+}: {
+  id: string
+  applications: Invitation[]
+  close: () => void
+  issued: (message: string) => void
+}) {
+  const { data, error: loadError } = useRead<Report>('/analyses/' + id)
+  const [skills, setSkills] = useState<string[]>([])
+  const [recipient, setRecipient] = useState('')
+  const [days, setDays] = useState(30)
+  const [search, setSearch] = useState(false)
+  const [cohort, setCohort] = useState(false)
+  const [identity, setIdentity] = useState({ name: '', college: '' })
+  const [preview, setPreview] = useState<Preview>()
+  const { busy, error, run, setError } = useTask()
+  const hidden = Object.fromEntries(
+    Object.entries(identity).filter(([, value]) => recipient && value.trim()),
+  )
+  const publish = () =>
+    run(async () => {
+      if (!preview) return
+      const holder_public_jwk = await createHolder(preview.preview_id)
+      const result = await api<
+        Card & { disclosures: Record<string, string>; reused?: boolean }
+      >('/cards', {
+        preview_id: preview.preview_id,
+        digest: preview.digest,
+        holder_public_jwk,
+        identity: hidden,
+      })
+      if (Object.keys(hidden).length) {
+        try {
+          if (result.reused) throw new Error()
+          await storeDisclosures(result.id, result.disclosures)
+        } catch {
+          issued(
+            'Card shared, but the private fields could not be saved. Revoke the card and issue it again to enable identity requests.',
+          )
+          return
+        }
+      }
+      issued(
+        recipient
+          ? 'Shared with the selected employer.'
+          : 'Public link created. Find it under Active shares.',
+      )
+    })
+  return (
+    <Dialog
+      title={preview ? 'Confirm your share' : 'Choose skills to share'}
+      close={() => {
+        if (!busy) close()
+      }}
+    >
+      {!data ? (
+        <Loading error={loadError} />
+      ) : preview ? (
+        <div className="stack">
+          <Summary projection={preview.projection} />
+          {recipient && (
+            <>
+              <p>
+                Skill search {search ? 'on' : 'off'} · Cohort analytics{' '}
+                {cohort ? 'on' : 'off'}. This replaces any previous share for
+                this application.
+              </p>
+              {Object.keys(hidden).length > 0 && (
+                <p>
+                  The employer can request {Object.keys(hidden).join(' and ')}.
+                  Values stay hidden until you approve a request on this device.
+                </p>
+              )}
+            </>
+          )}
+          <p>
+            Recipients can save a copy. Revocation ends future online access.
+          </p>
+          <div className="row">
+            <button className="button" disabled={busy} onClick={publish}>
+              {recipient ? 'Share with employer' : 'Create public link'}
+            </button>
+            <button
+              className="secondary"
+              disabled={busy}
+              onClick={() => {
+                setPreview(undefined)
+                setError('')
+              }}
+            >
+              Edit selection
+            </button>
+          </div>
+        </div>
+      ) : (
+        <form
+          className="stack"
+          onSubmit={(event) => {
+            event.preventDefault()
+            run(async () =>
+              setPreview(
+                await api<Preview>('/cards/preview', {
+                  analysis_id: id,
+                  skills,
+                  days,
+                  application_id: recipient || null,
+                  search_allowed: !!recipient && search,
+                  cohort_allowed: !!recipient && cohort,
+                }),
+              ),
+            )
+          }}
+        >
+          <fieldset
+            disabled={busy}
+            style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}
+            className="stack"
+          >
+            {data.report.disposition === 'clear' ? (
+              <div>
+                {Object.entries(data.report.skills).map(([skill, info]) => (
+                  <label className="check" key={skill}>
+                    <input
+                      type="checkbox"
+                      checked={skills.includes(skill)}
+                      onChange={() => setSkills(toggle(skills, skill))}
+                    />
+                    {label(skill)} · Level {info.level}
+                  </label>
+                ))}
+              </div>
+            ) : (
+              <p>
+                Evidence marked {label(data.report.disposition)}. Only its
+                status can be shared.
+              </p>
+            )}
+            <label>
+              Audience
+              <select
+                value={recipient}
+                onChange={(e) => {
+                  setRecipient(e.target.value)
+                  setSearch(false)
+                  setCohort(false)
+                  setIdentity({ name: '', college: '' })
+                }}
+              >
+                <option value="">Public link</option>
+                {applications.map((a) => (
+                  <option key={a.application_id} value={a.application_id}>
+                    {a.organization} · {a.title} · v{a.version}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Days of access, limited by evidence consent
+              <input
+                required
+                type="number"
+                min={1}
+                max={90}
+                value={days || ''}
+                onChange={(e) => setDays(Number(e.target.value))}
+              />
+            </label>
+            {recipient && (
+              <div>
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={search}
+                    onChange={(e) => setSearch(e.target.checked)}
+                  />
+                  Allow skill search for this role
+                </label>
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={cohort}
+                    onChange={(e) => setCohort(e.target.checked)}
+                  />
+                  Include in cohort analytics
+                </label>
+                <p>
+                  Optional self-reported fields go to the issuer for signing.
+                  Your encrypted wallet stays in this browser. Clearing it
+                  requires reissuing the card.
+                </p>
+                {(['name', 'college'] as const).map((key) => (
+                  <label key={key}>
+                    {label(key)} (optional)
+                    <input
+                      autoComplete="off"
+                      maxLength={120}
+                      value={identity[key]}
+                      onChange={(e) =>
+                        setIdentity({ ...identity, [key]: e.target.value })
+                      }
+                    />
+                  </label>
+                ))}
+              </div>
+            )}
+            <button
+              className="button"
+              disabled={data.report.disposition === 'clear' && !skills.length}
+            >
+              Preview card
+            </button>
+          </fieldset>
+        </form>
+      )}
+      <Notice error={error} />
+    </Dialog>
+  )
+}
+
+function Request({
+  request: r,
+  card,
+  refresh,
+}: {
+  request: IdentityRequest
+  card: Card
+  refresh: () => void
+}) {
+  const [fields, setFields] = useState<string[]>([])
+  const { busy, run, error, setError } = useTask()
+  const path = '/reveal-requests/' + r.id
+  const pending = r.status === 'pending'
+  function approve() {
+    run(async () => {
+      const challenge = await api<Challenge>(path + '/challenge', { fields })
+      let presentation: string
+      try {
+        presentation = await present(
+          card.id,
+          card.token,
+          fields,
+          challenge.audience,
+          challenge.nonce,
+        )
+      } catch {
+        setError(
+          'Open the browser used to issue this card. If the wallet was cleared, revoke and reissue the card.',
+        )
+        return
+      }
+      await api(path + '/present', { nonce: challenge.nonce, presentation })
+      refresh()
+    })
+  }
+  return (
+    <section className="panel">
+      <h2>
+        {r.organization} · {r.role}
+      </h2>
+      <p>
+        {label(r.purpose)} · {label(r.status)} until {time(r.expires)}
+      </p>
+      {pending ? (
+        <>
+          <p>
+            Choose the fields this employer may see for up to 24 hours. They can
+            copy what they see.
+          </p>
+          {r.fields.map((field) => (
+            <label key={field} className="check">
+              <input
+                type="checkbox"
+                disabled={busy}
+                checked={fields.includes(field)}
+                onChange={() => setFields(toggle(fields, field))}
+              />
+              {label(field)}
+            </label>
+          ))}
+        </>
+      ) : (
+        <p>Shared fields · {r.fields.map(label).join(', ')}</p>
+      )}
+      <div className="row">
+        {pending && (
+          <button
+            className="button"
+            onClick={approve}
+            disabled={!fields.length || busy}
+          >
+            Approve selected fields
+          </button>
+        )}
+        <button
+          className="secondary"
+          disabled={busy}
+          onClick={() =>
+            run(async () => {
+              await api(path, undefined, 'DELETE')
+              refresh()
+            })
+          }
+        >
+          {pending ? 'Deny request' : 'Revoke identity access'}
+        </button>
+      </div>
+      <Notice error={error} />
+    </section>
+  )
+}
+
+export default function Sharing({
+  id,
+  close,
+  applications,
+  refresh,
+}: {
+  id: string | null
+  close: () => void
+  applications: Invitation[]
+  refresh: () => void
+}) {
+  const cards = useRead<Card[]>('/cards')
+  const requests = useRead<IdentityRequest[]>('/me/requests')
+  const { busy, run, error } = useTask()
+  const [message, setMessage] = useState('')
+  const [revoking, setRevoking] = useState<Card>()
+  function reload() {
+    cards.refresh()
+    requests.refresh()
+    refresh()
+  }
+  return (
+    <>
+      {id && (
+        <Share
+          key={id}
+          id={id}
+          applications={applications}
+          close={close}
+          issued={(msg) => {
+            setMessage(msg)
+            close()
+            reload()
+          }}
+        />
+      )}
+      {message && <p role="status">{message}</p>}
+      <Notice error={cards.error || requests.error || error} />
+      {requests.data?.map((request) => {
+        const card = cards.data?.find((item) => item.id === request.card_id)
+        return card ? (
+          <Request
+            key={request.id}
+            card={card}
+            request={request}
+            refresh={reload}
+          />
+        ) : null
+      })}
+      {!!cards.data?.length && (
+        <section className="panel">
+          <h2>Active shares</h2>
+          {cards.data.map((card) => {
+            const url = '/verify/' + card.handle
+            return (
+              <div className="panelActions" key={card.id}>
+                {card.application_id ? (
+                  <strong>
+                    {card.projection.organization} · {card.projection.role}
+                  </strong>
+                ) : (
+                  <>
+                    <a href={url}>Verify public card</a>
+                    <CopyButton value={location.origin + url} />
+                  </>
+                )}
+                <span>
+                  {card.projection.skills
+                    .map((s) => label(s.skill))
+                    .join(', ') || label(card.projection.status)}{' '}
+                  · until {time(card.expires)}
+                </span>
+                <button className="secondary" onClick={() => setRevoking(card)}>
+                  Revoke share
+                </button>
+              </div>
+            )
+          })}
+        </section>
+      )}
+      {revoking && (
+        <Dialog
+          title="End access to this card?"
+          close={() => setRevoking(undefined)}
+        >
+          <p>
+            This ends online access and any identity grants. Copies already
+            saved remain with recipients.
+          </p>
+          <button
+            className="button"
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                await api('/cards/' + revoking.id, undefined, 'DELETE')
+                setRevoking(undefined)
+                setMessage('Share revoked.')
+                reload()
+              })
+            }
+          >
+            Confirm revocation
+          </button>
+        </Dialog>
+      )}
+    </>
+  )
+}

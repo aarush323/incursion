@@ -1,0 +1,203 @@
+.credential {
+  background: #fffdf7;
+  color: var(--ink);
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 20px 55px #15375212;
+}
+.masthead,
+.wordmarkRow,
+.statusRow,
+.proofHead,
+.meta,
+.langSwitch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.masthead,
+.proofHead,
+.meta {
+  justify-content: space-between;
+}
+.masthead,
+.statusRow,
+.grid {
+  padding: 22px 32px;
+}
+.wordmark {
+  font-size: 21px;
+  font-weight: 650;
+}
+.refRow,
+.side,
+.actions,
+.qrBlock {
+  display: grid;
+  gap: 8px;
+}
+.refRow {
+  gap: 0;
+}
+.refValue,
+.qrRef {
+  font-family: var(--mono);
+}
+.refLabel,
+.metaLabel,
+.proofSources,
+.footNote,
+.checkedLine,
+.printNote,
+.qrCaption,
+.emptyNote,
+.fieldsLine {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+.langSwitch {
+  gap: 2px;
+}
+.langOn,
+.langOff {
+  font: inherit;
+  border: 0;
+  border-radius: 6px;
+  padding: 10px 14px;
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--ink);
+  background: var(--wash);
+}
+.langOn {
+  background: var(--blue);
+  color: white;
+}
+.band {
+  height: clamp(88px, 11vw, 156px);
+  background: url('/himalaya.png') center 55% / cover;
+}
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 200px;
+  gap: 32px;
+  padding-top: 0;
+}
+.main {
+  min-width: 0;
+}
+.title {
+  font: normal clamp(36px, 5vw, 64px)/1.2 var(--serif);
+  margin: 0 0 20px;
+}
+.sectionTitle {
+  font-size: 18px;
+  margin: 26px 0 12px;
+}
+.metaValue,
+.qrRef {
+  display: block;
+}
+.proofList {
+  list-style: none;
+  padding: 0;
+}
+.proofRow {
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+  break-inside: avoid;
+}
+.proofSkill {
+  font-weight: 600;
+}
+.proofBasis,
+.proofSources {
+  margin: 5px 0;
+}
+.limitsList {
+  padding-left: 20px;
+}
+.side {
+  align-content: start;
+  gap: 20px;
+}
+.qrBlock {
+  text-align: center;
+}
+.qrBox {
+  background: white;
+  padding: 8px;
+  justify-self: center;
+}
+.controls {
+  margin-bottom: 18px;
+}
+.credential + .controls {
+  margin-top: 20px;
+}
+.controls input {
+  max-width: 100%;
+}
+@media (max-width: 700px) {
+  .grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .masthead,
+  .statusRow,
+  .grid {
+    padding: 16px;
+  }
+  .statusRow {
+    padding-bottom: 0;
+  }
+  .meta {
+    justify-content: flex-start;
+  }
+  .side {
+    border-top: 1px solid var(--line);
+    padding-top: 16px;
+  }
+  .title {
+    font-size: 36px;
+  }
+}
+@media print {
+  .controls,
+  .actions,
+  .langSwitch {
+    display: none !important;
+  }
+  .credential {
+    border: none;
+    box-shadow: none;
+    font-size: 10pt;
+    line-height: 1.3;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 145px;
+    padding: 8px;
+  }
+  .band {
+    height: 60px;
+    print-color-adjust: exact;
+  }
+  .title {
+    font-size: 30pt;
+  }
+  .masthead,
+  .statusRow,
+  .proofRow {
+    padding: 8px;
+  }
+  .sectionTitle {
+    margin: 14px 0 6px;
+  }
+  .side,
+  .limitsList {
+    break-inside: avoid;
+  }
+}

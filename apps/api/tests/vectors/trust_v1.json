@@ -1,0 +1,34 @@
+{
+ "version": 1,
+ "description": "Disposable test-only keys. Never used for real issuance.",
+ "audience": "https://employer-a.example/application/alias-vector",
+ "nonce": "vector-nonce-0123456789abcdef",
+ "token": "eyJhbGciOiAiRWREU0EiLCAidHlwIjogInNkLWp3dCIsICJraWQiOiAiUkROWVRWTzFOYlJFY0hKTWRLYTM0c3NnMnNKdlN1OHU5RmVjWUMzeEFKUSJ9.eyJfc2QiOiBbIktmV3RRTXRYWnRLREpVbVgxakh4Z2R6cUY4dW8zV0k0eEdJSV8zUjdneFkiLCAiY2h0TUlOYU5TVGs2c0x6V3piYndlWGdDcjBNdW9UcUZZekNjajY1OG9wOCJdLCAiaXNzIjogImZpZWxkbWFyayIsICJpYXQiOiAxNzYwMDAwMDAwLCAiZXhwIjogMTc2MjU5MjAwMCwgImp0aSI6ICJ2ZWN0b3ItanRpLTAwMSIsICJjYXJkX2lkIjogImNhcmQtdmVjdG9yLTAwMSIsICJwcm9qZWN0aW9uIjogeyJza2lsbHMiOiBbeyJuYW1lIjogImRlYnVnZ2luZyIsICJzY29yZSI6IDd9XSwgInN5bnRoZXRpYyI6IHRydWV9LCAiX3NkX2FsZyI6ICJzaGEtMjU2IiwgImNuZiI6IHsiandrIjogeyJrdHkiOiAiRUMiLCAiY3J2IjogIlAtMjU2IiwgIngiOiAia3JQYUdUWUhlUVo1anlDR01QM0Z3Z3BiOXhPVkw4ZjdtXy1hZVMyWktrNCIsICJ5IjogIm5FazdsR0FzYnUzR2dNdHpycG1Ha3VBT0wyMzZLbmxmMkRwSzUtSHNzOW8ifX19.-CNPwPj5zlI2WyyJXWzEqfrj7SVoXxtCQ_Lo0aNC9cqC-ekfI2pNK179iA4aDUOGU1urNjrB0gjse11KOVi3Dg",
+ "disclosures": {
+  "name": "WyJZaVFoZ1dKeGVSeHgzZGtXTTloTjZRIiwgIm5hbWUiLCAiUmF2aSBLdW1hciJd",
+  "college": "WyI2RnIzZ3c3ejR4Ums5enBIbWFTVURRIiwgImNvbGxlZ2UiLCAiSUlUIERlbGhpIl0"
+ },
+ "issuer_jwk": {
+  "crv": "Ed25519",
+  "kty": "OKP",
+  "x": "6eyaYd3irF32XbdVqhHvT56OOixr9tXq4bEZSWuoi6I",
+  "kid": "RDNYTVO1NbREcHJMdKa34ssg2sJvSu8u9FecYC3xAJQ"
+ },
+ "issuer_private_pem": "-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIDBTzEIwCMd4NQS2K+RpXqIPRjIXa24GFDxeYG6fVEbt\n-----END PRIVATE KEY-----\n",
+ "holder_jwk": {
+  "crv": "P-256",
+  "kty": "EC",
+  "x": "krPaGTYHeQZ5jyCGMP3Fwgpb9xOVL8f7m_-aeS2ZKk4",
+  "y": "nEk7lGAsbu3GgMtzrpmGkuAOL236Knlf2DpK5-Hss9o"
+ },
+ "holder_private_jwk": {
+  "crv": "P-256",
+  "d": "umRkF-J31HJoL321_pkPC95M_m8Z9jmqejLa5h_vF5c",
+  "kty": "EC",
+  "x": "krPaGTYHeQZ5jyCGMP3Fwgpb9xOVL8f7m_-aeS2ZKk4",
+  "y": "nEk7lGAsbu3GgMtzrpmGkuAOL236Knlf2DpK5-Hss9o"
+ },
+ "iat": 1760000000,
+ "exp": 1762592000,
+ "presentation": "eyJhbGciOiAiRWREU0EiLCAidHlwIjogInNkLWp3dCIsICJraWQiOiAiUkROWVRWTzFOYlJFY0hKTWRLYTM0c3NnMnNKdlN1OHU5RmVjWUMzeEFKUSJ9.eyJfc2QiOiBbIktmV3RRTXRYWnRLREpVbVgxakh4Z2R6cUY4dW8zV0k0eEdJSV8zUjdneFkiLCAiY2h0TUlOYU5TVGs2c0x6V3piYndlWGdDcjBNdW9UcUZZekNjajY1OG9wOCJdLCAiaXNzIjogImZpZWxkbWFyayIsICJpYXQiOiAxNzYwMDAwMDAwLCAiZXhwIjogMTc2MjU5MjAwMCwgImp0aSI6ICJ2ZWN0b3ItanRpLTAwMSIsICJjYXJkX2lkIjogImNhcmQtdmVjdG9yLTAwMSIsICJwcm9qZWN0aW9uIjogeyJza2lsbHMiOiBbeyJuYW1lIjogImRlYnVnZ2luZyIsICJzY29yZSI6IDd9XSwgInN5bnRoZXRpYyI6IHRydWV9LCAiX3NkX2FsZyI6ICJzaGEtMjU2IiwgImNuZiI6IHsiandrIjogeyJrdHkiOiAiRUMiLCAiY3J2IjogIlAtMjU2IiwgIngiOiAia3JQYUdUWUhlUVo1anlDR01QM0Z3Z3BiOXhPVkw4ZjdtXy1hZVMyWktrNCIsICJ5IjogIm5FazdsR0FzYnUzR2dNdHpycG1Ha3VBT0wyMzZLbmxmMkRwSzUtSHNzOW8ifX19.-CNPwPj5zlI2WyyJXWzEqfrj7SVoXxtCQ_Lo0aNC9cqC-ekfI2pNK179iA4aDUOGU1urNjrB0gjse11KOVi3Dg~WyJZaVFoZ1dKeGVSeHgzZGtXTTloTjZRIiwgIm5hbWUiLCAiUmF2aSBLdW1hciJd~eyJhbGciOiJFUzI1NiIsInR5cCI6ImtiK2p3dCJ9.eyJhdWQiOiJodHRwczovL2VtcGxveWVyLWEuZXhhbXBsZS9hcHBsaWNhdGlvbi9hbGlhcy12ZWN0b3IiLCJub25jZSI6InZlY3Rvci1ub25jZS0wMTIzNDU2Nzg5YWJjZGVmIiwiaWF0IjoxNzYwMDAwMDYwLCJzZF9oYXNoIjoiWFNwQ2JYcGZrcnVpX2JrUkh3WnlHWXVjZElqQXpWYnN4ZFNFWVBMN0xDQSJ9.s1x3BaTNveJ3_6axmrBniG760jR5BLMc5BcpAw4ynPCG57Wa_FXIG7XHv74Sni781cMd5-OhQUp9HqIUr3Wkcg"
+}

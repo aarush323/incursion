@@ -1,0 +1,63 @@
+# Put separate random secrets in .local/stack.env using .env.example. OpenRouter is optional.
+# docker compose --env-file .local/stack.env -f compose.production.yaml up --build --wait
+# Open http://127.0.0.1:3047/login. Synthetic logins live in the private API volume at /srv/.local/access.txt.
+# docker compose --env-file .local/stack.env -f compose.production.yaml down
+name: fieldmark-local
+services:
+  db:
+    image: pgvector/pgvector:pg18-trixie@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
+    restart: unless-stopped
+    mem_limit: 768m
+    memswap_limit: 1g
+    cpus: 1.5
+    environment:
+      POSTGRES_DB: fieldmark
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
+      FIELD_DB_PASSWORD: ${FIELD_DB_PASSWORD:?required}
+    volumes:
+      - data:/var/lib/postgresql
+      - ./scripts/init-db.sql:/docker-entrypoint-initdb.d/01-app.sql:ro
+    healthcheck:
+      test: ["CMD","pg_isready","-h","127.0.0.1","-U","postgres","-d","fieldmark"]
+      interval: 4s
+      timeout: 3s
+      retries: 15
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    mem_limit: 2g
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      FIELD_DB_HOST: db
+      FIELD_PORT: 5432
+      FIELD_DB_PASSWORD: ${FIELD_DB_PASSWORD:?required}
+      FIELD_SECRET: ${FIELD_SECRET:?required}
+      FIELD_ORIGIN: http://127.0.0.1:3047
+      COLLECTION_MODE: fixture
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+    volumes: ["private:/srv/.local"]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request,json; assert json.load(urllib.request.urlopen('http://localhost:8047/v1/health'))['status']=='ok'"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    restart: unless-stopped
+    mem_limit: 1g
+    depends_on:
+      api: {condition: service_healthy}
+    ports: ["127.0.0.1:3047:3000"]
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.status===200?0:1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+volumes:
+  data:
+  private:

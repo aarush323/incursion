@@ -1,0 +1,19 @@
+name: fieldmark
+services:
+  db:
+    image: pgvector/pgvector:pg18-trixie@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
+    mem_limit: 768m
+    memswap_limit: 1g
+    cpus: 1.5
+    env_file: .local/db.env
+    environment:
+      POSTGRES_DB: fieldmark
+    ports: ["127.0.0.1:55438:5432"]
+    volumes: ["fieldmark:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U postgres -d fieldmark"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+volumes:
+  fieldmark:

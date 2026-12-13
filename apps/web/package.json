@@ -1,0 +1,31 @@
+{
+  "name": "fieldmark-web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --webpack -H 127.0.0.1",
+    "build": "next build --webpack",
+    "start": "next start -H 127.0.0.1",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "latest",
+    "@fontsource-variable/noto-sans-devanagari": "latest",
+    "@fontsource/instrument-serif": "latest",
+    "jose": "^6.3.1",
+    "lucide-react": "^0.577.0",
+    "next": "^16.2.0",
+    "qrcode.react": "^4.2.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "latest",
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "fake-indexeddb": "^6.2.9",
+    "prettier": "^3.6.0",
+    "typescript": "^5.9"
+  }
+}
