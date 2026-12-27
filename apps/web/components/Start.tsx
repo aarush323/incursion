@@ -50,11 +50,9 @@ export function Start({
                     '/auth/login',
                     Object.fromEntries(form),
                   )
-                  location.replace(
-                    invite && actor.kind === 'candidate'
-                      ? '/invite' + location.hash
-                      : home(actor),
-                  )
+                  if (invite && actor.kind === 'candidate')
+                    location.reload()
+                  else location.replace(home(actor))
                 })
               }}
             >

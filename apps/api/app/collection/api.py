@@ -41,7 +41,7 @@ class Start(Body):
     scope_id:UUID
     skills:list[str]=Field(default_factory=list,max_length=7)
     summary_disclosure:str|None=None
-    claims:list[Literal["authored_change","reviewed_change","merged_change","published_release","recovered_failure","solved_problem","implemented_cache","distributed_operation","trained_model","achieved_result","holds_credential"]]=Field(default_factory=list,max_length=11)
+    claims:list[Literal["authored_change","reviewed_change","merged_change","published_release","recovered_failure","solved_problem","implemented_cache","distributed_operation","trained_model","achieved_result","holds_credential","improved_metric"]]=Field(default_factory=list,max_length=12)
 
 @router.post("/collection/intake")
 async def intake(db:DB,user:Actor,file:UploadFile,kind:Annotated[str,Form()]):
