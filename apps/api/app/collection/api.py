@@ -229,6 +229,12 @@ async def adjudicate(rid:UUID,body:ReviewResult,user:Actor,db:DB):
     decision="review" if body.outcome=="insufficient" else body.outcome
     new=Analysis(scope_id=a.scope_id,batch_id=a.batch_id,owner=a.owner,revision=a.revision+1,disposition=decision,result={**a.result,"disposition":decision,"review":body.model_dump()})
     db.add(new)
+    await db.flush()
+    # The successor is the batch's current analysis, and a "review" disposition
+    # only stays actionable with an open case; without one the loop dead-ends.
+    plan=await db.get(AnalysisPlan,a.batch_id)
+    if plan: plan.analysis_id=new.id
+    if decision=="review": db.add(Review(analysis_id=new.id))
     return {"status":decision}
 
 class Selection(Body):

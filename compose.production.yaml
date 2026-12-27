@@ -36,8 +36,9 @@ services:
       FIELD_DB_PASSWORD: ${FIELD_DB_PASSWORD:?required}
       FIELD_SECRET: ${FIELD_SECRET:?required}
       FIELD_ORIGIN: http://127.0.0.1:3047
-      COLLECTION_MODE: fixture
+      COLLECTION_MODE: ${COLLECTION_MODE:-fixture}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
     volumes: ["private:/srv/.local"]
     healthcheck:
       test: ["CMD","python","-c","import urllib.request,json; assert json.load(urllib.request.urlopen('http://localhost:8047/v1/health'))['status']=='ok'"]
