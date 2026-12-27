@@ -14,7 +14,7 @@ import json
 import logging
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, TypedDict
+from typing import Any, NotRequired, TypedDict
 from uuid import UUID, uuid4
 
 from langgraph.graph import END, START, StateGraph
@@ -41,12 +41,18 @@ from .replay import generate
 logger = logging.getLogger(__name__)
 
 FINISHED_STATES = frozenset({"complete", "empty", "partial"})
+RETRY_DELAY = 1.0
 
 
 class CollectionState(TypedDict):
     job_id: str
     batch_id: str
     generation: int
+    stage: NotRequired[str]
+    authorized: NotRequired[bool]
+    published: NotRequired[bool]
+    relevance_requested: NotRequired[bool]
+    brief_requested: NotRequired[bool]
 
 
 @dataclass(frozen=True, slots=True)
@@ -183,8 +189,14 @@ async def load_checkpoint(
 
 async def authorize(state: CollectionState) -> dict[str, Any]:
     """First graph step: verify owner, generation, lease and consent."""
-    await load_checkpoint(*_state_point(state))
-    return {}
+    point = await load_checkpoint(*_state_point(state))
+    if point is None:
+        return {"stage": "stopped", "authorized": False, "published": False}
+    return {"stage": "authorized", "authorized": True, "published": point.published}
+
+
+def route_after_authorize(state: CollectionState) -> str:
+    return "dispatch" if state.get("authorized") else END
 
 
 async def _authorized_locator(point: Checkpoint, index: int) -> tuple[str, str] | None:
@@ -359,7 +371,7 @@ def _bound_tool(tool: str, *, retry: bool = False):
             and set(gaps) <= {"timeout", "upstream_error"}
         ):
             # One retry for a transient failure only, with a new grant check.
-            await asyncio.sleep(1)
+            await asyncio.sleep(RETRY_DELAY)
             return await _bound_tool(tool, retry=True)(state, runtime)
         await _commit(point, index, source, rows, gaps, source_state(rows, gaps))
         return {}
@@ -399,8 +411,10 @@ async def collect_target(point: Checkpoint, index: int) -> None:
 async def dispatch(state: CollectionState) -> dict[str, Any]:
     """Second graph step: start every unfinished target concurrently."""
     point = await load_checkpoint(*_state_point(state))
-    if point is None or point.published:
-        return {}
+    if point is None:
+        return {"stage": "stopped"}
+    if point.published:
+        return {"stage": "dispatched"}
     indexes = pending_indexes(point.progress)
     results = await asyncio.gather(
         *(collect_target(point, index) for index in indexes),
@@ -410,7 +424,7 @@ async def dispatch(state: CollectionState) -> dict[str, Any]:
         if isinstance(result, BaseException):
             logger.warning("Target commit failed: %s", type(result).__name__)
             await _mark_failed(point, index)
-    return {}
+    return {"stage": "dispatched"}
 
 
 async def read_snapshot(point: Checkpoint) -> Snapshot | None:
@@ -479,7 +493,12 @@ async def store_analysis(
         plan = await db.get(AnalysisPlan, point.batch_id)
         if plan and report is not None:
             plan.analysis_id = existing or analysis.id
-        if not plan or report is None or not (plan.skills or plan.disclosure):
+            from .analysis_steps import prepare_stages
+
+            pending = prepare_stages(plan)
+        else:
+            pending = False
+        if not plan or report is None or not pending:
             await db.delete(job)
         return True
 
@@ -487,19 +506,55 @@ async def store_analysis(
 async def publish(state: CollectionState) -> dict[str, Any]:
     """Third graph step: analyze the durable checkpoint and publish one revision."""
     point = await load_checkpoint(*_state_point(state))
-    if point is None or point.published:
-        return {}
-    snapshot = await read_snapshot(point)
-    if snapshot is None:
-        return {}
-    if not snapshot.rows:
-        await store_analysis(point, snapshot.revision, None)
-        return {}
-    from ..validation import analyze
+    if point is None:
+        return {
+            "stage": "published",
+            "published": False,
+            "relevance_requested": False,
+            "brief_requested": False,
+        }
+    if not point.published:
+        snapshot = await read_snapshot(point)
+        if snapshot is None:
+            return {
+                "stage": "published",
+                "published": False,
+                "relevance_requested": False,
+                "brief_requested": False,
+            }
+        if not snapshot.rows:
+            stored = await store_analysis(point, snapshot.revision, None)
+        else:
+            from ..validation import analyze
 
-    report = await asyncio.to_thread(analyze, snapshot.rows, snapshot.claims)
-    await store_analysis(point, snapshot.revision, report)
-    return {}
+            report = await asyncio.to_thread(analyze, snapshot.rows, snapshot.claims)
+            stored = await store_analysis(point, snapshot.revision, report)
+        if not stored:
+            return {
+                "stage": "published",
+                "published": False,
+                "relevance_requested": False,
+                "brief_requested": False,
+            }
+    from .analysis_steps import pending_steps
+
+    steps = await pending_steps(point)
+    return {
+        "stage": "published",
+        "published": True,
+        "relevance_requested": steps.relevance,
+        "brief_requested": steps.brief,
+    }
+
+
+def route_post_analysis(state: CollectionState) -> str:
+    if not state.get("published", False):
+        return "settle"
+    if state.get("relevance_requested", False):
+        return "assess_relevance"
+    if state.get("brief_requested", False):
+        return "prepare_brief"
+    return "settle"
 
 
 async def assess_relevance(state: CollectionState) -> dict:
@@ -508,7 +563,11 @@ async def assess_relevance(state: CollectionState) -> dict:
     point = await load_checkpoint(*_state_point(state))
     if point and point.published:
         await run_step(point, "relevance")
-    return {}
+    return {"stage": "relevance", "relevance_requested": False}
+
+
+def route_after_relevance(state: CollectionState) -> str:
+    return "prepare_brief" if state.get("brief_requested", False) else "settle"
 
 
 async def prepare_brief(state: CollectionState) -> dict:
@@ -517,14 +576,14 @@ async def prepare_brief(state: CollectionState) -> dict:
     point = await load_checkpoint(*_state_point(state))
     if point and point.published:
         await run_step(point, "brief")
-    return {}
+    return {"stage": "brief", "brief_requested": False}
 
 
 async def settle(state: CollectionState) -> dict:
     from .analysis_steps import finish_run
 
     await finish_run(*_state_point(state))
-    return {}
+    return {"stage": "settled"}
 
 
 def build_graph():
@@ -532,14 +591,28 @@ def build_graph():
     graph.add_node("authorize", authorize)
     graph.add_node("dispatch", dispatch)
     graph.add_node("publish", publish)
-    graph.add_edge(START, "authorize")
-    graph.add_edge("authorize", "dispatch")
-    graph.add_edge("dispatch", "publish")
     graph.add_node("assess_relevance", assess_relevance)
     graph.add_node("prepare_brief", prepare_brief)
     graph.add_node("settle", settle)
-    graph.add_edge("publish", "assess_relevance")
-    graph.add_edge("assess_relevance", "prepare_brief")
+    graph.add_edge(START, "authorize")
+    graph.add_conditional_edges(
+        "authorize", route_after_authorize, {"dispatch": "dispatch", END: END}
+    )
+    graph.add_edge("dispatch", "publish")
+    graph.add_conditional_edges(
+        "publish",
+        route_post_analysis,
+        {
+            "assess_relevance": "assess_relevance",
+            "prepare_brief": "prepare_brief",
+            "settle": "settle",
+        },
+    )
+    graph.add_conditional_edges(
+        "assess_relevance",
+        route_after_relevance,
+        {"prepare_brief": "prepare_brief", "settle": "settle"},
+    )
     graph.add_edge("prepare_brief", "settle")
     graph.add_edge("settle", END)
     return graph.compile(name="evidence_pipeline")

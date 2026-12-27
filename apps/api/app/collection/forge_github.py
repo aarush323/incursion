@@ -381,6 +381,7 @@ class GitHubAdapter:
             )
 
             additions = deletions = changed_files = test_files = None
+            detail = None
             if not details_blocked:
                 try:
                     detail = await fetch_json(

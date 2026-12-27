@@ -12,9 +12,11 @@ import {
   StickyNote,
   UserRound,
 } from 'lucide-react'
-import {alias, api, date, label, time, useRead, useTask} from '../lib/api'
+import {alias, api, date, label, sourceName, time, useRead, useTask} from '../lib/api'
 import type {Entry, Projection} from '../lib/types'
 import {Dialog, Loading, Notice, Status} from './Common'
+import MatchMap from './MatchMap'
+import {NARRATIVE_LANGUAGES, limitationTitle} from './Brief'
 import styles from './application.module.css'
 
 type Detail = Entry & {
@@ -61,6 +63,13 @@ const ACTION_LABEL: Record<string, string> = {
   reject: 'Reject',
   reopen: 'Reopen',
 }
+const AUTHORITY_LABEL: Record<string, string> = {
+  platform: 'platform record',
+  mirror: 'mirrored record',
+  self_report: 'self-reported',
+  issuer: 'issuer-verified',
+  session: 'session log',
+}
 
 const num = (value: number) =>
   Number.isInteger(value) ? String(value) : value.toFixed(1)
@@ -70,10 +79,129 @@ const isDecision = (event: EventRow): event is EventRow & {body: DecisionBody} =
 const isFeedback = (event: EventRow): event is EventRow & {body: FeedbackBody} =>
   event.kind === 'feedback' && typeof event.body === 'object' && 'text' in event.body
 
+function CandidateSummary({app}: {app: Detail}) {
+  const summary = app.projection.summary
+  const [language, setLanguage] = useState<'en' | 'hi'>('en')
+  const narratives = NARRATIVE_LANGUAGES.map((entry) => ({
+    code: entry.code,
+    name: entry.name,
+    text:
+      (entry.code === 'en' ? summary?.narrative_en : summary?.narrative_hi)?.trim() ??
+      '',
+  })).filter((entry) => entry.text.length > 0)
+  const active = narratives.find((entry) => entry.code === language) ?? narratives[0]
+  if (!active) return null
+  const limitations = summary?.limitations ?? []
+
+  return (
+    <section
+      aria-label="Candidate summary"
+      style={{
+        margin: '0 0 16px',
+        padding: '16px 18px',
+        border: '1px solid var(--hairline)',
+        borderLeft: '3px solid var(--blue)',
+        borderRadius: 'var(--radius)',
+        background: 'var(--paper)',
+      }}
+    >
+      <div className="row spread">
+        <h2 className="sectionTitle" style={{margin: 0}}>
+          Candidate summary
+        </h2>
+        {narratives.length > 1 ? (
+          <div className="row" role="group" aria-label="Summary language">
+            {narratives.map((entry) => (
+              <button
+                key={entry.code}
+                type="button"
+                className={entry.code === active.code ? 'button' : 'button secondary'}
+                aria-pressed={entry.code === active.code}
+                onClick={() => setLanguage(entry.code)}
+              >
+                {entry.name}
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
+      <p
+        lang={active.code}
+        style={{margin: '10px 0 0', fontSize: 15, lineHeight: '24px'}}
+      >
+        {active.text}
+      </p>
+      {limitations.length > 0 ? (
+        <p
+          style={{
+            margin: '10px 0 0',
+            color: 'var(--ink-soft)',
+            fontSize: 13,
+            lineHeight: '18px',
+          }}
+        >
+          Stated limitations: {limitations.map(limitationTitle).join(' · ')}
+        </p>
+      ) : null}
+    </section>
+  )
+}
+
+function VerifiedSkills({app}: {app: Detail}) {
+  const skills = app.projection.skills ?? []
+  if (skills.length === 0) return null
+
+  return (
+    <section aria-label="Verified skills" style={{margin: '0 0 16px'}}>
+      <h2 className="sectionTitle" style={{marginTop: 0}}>
+        Verified skills
+      </h2>
+      <ul className={styles.feed}>
+        {skills.map((proof) => (
+          <li key={proof.skill} className={styles.feedRow}>
+            <div className={styles.feedHead}>
+              <span className={styles.skillName}>{label(proof.skill)}</span>
+              <span>Level {proof.level} of 4</span>
+              <span>
+                {proof.independent_count} independent work unit
+                {proof.independent_count === 1 ? '' : 's'}
+              </span>
+            </div>
+            <p className={styles.feedBody}>Evidence for this level: {proof.basis}</p>
+            {proof.sources.length > 0 ? (
+              <span className={styles.chips} style={{marginTop: 8}}>
+                {proof.sources.map((entry, index) => (
+                  <span
+                    key={`${entry.source}-${entry.stream}-${index}`}
+                    className={styles.chip}
+                  >
+                    {sourceName(entry.source)} · {label(entry.stream)} ·{' '}
+                    {AUTHORITY_LABEL[entry.authority] ?? label(entry.authority)}
+                  </span>
+                ))}
+              </span>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 function Overview({app}: {app: Detail}) {
   const rows = app.projection.assessment?.rows ?? []
+  const matchRows = rows.map((row) => ({
+    skill: row.skill,
+    target: row.target,
+    weight: row.weight,
+    level: row.level,
+    points: row.points ?? 0,
+  }))
   return (
     <>
+      <CandidateSummary app={app} />
+      <VerifiedSkills app={app} />
+
       <div className="factGrid">
         <div className="fact">
           <span className="factLabel">Score</span>
@@ -100,6 +228,13 @@ function Overview({app}: {app: Detail}) {
           <span className="factValue">{label(app.cutoff_state)}</span>
         </div>
       </div>
+
+      {matchRows.length > 0 ? (
+        <>
+          <h2 className="sectionTitle">Match map</h2>
+          <MatchMap rows={matchRows} />
+        </>
+      ) : null}
 
       <h2 className="sectionTitle">Skill results</h2>
       <div className={`${styles.skillGrid} ${styles.skillHead}`}>

@@ -152,6 +152,8 @@ async def _call(
         comment = str((payload or {}).get("comment", "")).lower()
         if "call limit exceeded" in comment:
             gaps.add("rate_limited")
+        elif "not found" in comment or "does not exist" in comment:
+            gaps.add("unavailable")
         elif token_parts is not None:
             gaps.add("denied")
         else:

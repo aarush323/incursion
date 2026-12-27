@@ -6,15 +6,15 @@ import {
   ApiError,
   api,
   explain,
-  label,
   time,
   useRead,
   useTask,
 } from "../lib/api";
 import type { Finding, User } from "../lib/types";
 import { Brand, Loading, Notice, SignOut, Status } from "./Common";
-import { BriefView } from "./Brief";
+import { BriefView, findingArea, findingTitle } from "./Brief";
 import type { BriefData } from "./Brief";
+import Scoreboard from "./Scoreboard";
 
 type ReviewNode = { id: string; kind: string; label: string };
 type ReviewFinding = Finding & { rule?: string; uncertainty?: string };
@@ -46,7 +46,21 @@ const DECISIONS = [
   },
 ] as const;
 
-const title = (value: string) => label(value.toLowerCase());
+const NODE_KINDS: Record<string, string> = {
+  observation: "Collected record",
+  work_unit: "Work unit",
+  session: "Work session",
+  task: "Task",
+  revision: "Revision",
+  change: "Change record",
+  artifact: "Artifact",
+  check: "Automated check",
+  release: "Release",
+  claim: "Claim",
+  skill: "Skill",
+};
+
+const nodeKind = (kind: string) => NODE_KINDS[kind] ?? kind;
 
 function evidenceNames(item: ReviewItem): Map<string, string> {
   const names = new Map<string, string>();
@@ -261,11 +275,15 @@ function Case({
     <li className="reviewCase">
       <header className="caseHead">
         <div>
-          <h2>Case {index + 1}</h2>
-          <p>Created {time(item.created)}</p>
+          <h2>Candidate Review #{index + 1}</h2>
+          <p>Blind ID {item.id.slice(0, 8).toUpperCase()} · {time(item.created)}</p>
         </div>
-        <Status value={item.disposition} />
       </header>
+
+      <Scoreboard
+        disposition={item.disposition}
+        findings={item.findings}
+      />
 
       <CaseBrief reviewId={item.id} />
 
@@ -279,7 +297,10 @@ function Case({
           {item.findings.map((finding, position) => (
             <li key={`${finding.code}-${position}`} className="finding">
               <div className="findingHead">
-                <span className="findingCode">{title(finding.code)}</span>
+                <span className="findingCode">{findingTitle(finding.code)}</span>
+                <span style={{ fontSize: 11, fontWeight: 600, color: "var(--ink-soft)", padding: "2px 8px", border: "1px solid var(--hairline)", borderRadius: 999 }}>
+                  {findingArea(finding.code)}
+                </span>
                 <Status value={finding.severity} />
               </div>
               <p className="findingReason">{finding.reason}</p>
@@ -310,7 +331,7 @@ function Case({
               <span className="checkText">
                 <span>{names.get(id) ?? "Evidence record"}</span>
                 <span className="checkHint">
-                  Cited by {codes.map(title).join(", ")}
+                  Cited by {codes.map(findingTitle).join(", ")}
                 </span>
               </span>
             </label>
@@ -330,7 +351,7 @@ function Case({
               />
               <span className="checkText">
                 <span>{names.get(node.id)}</span>
-                <span className="checkHint">{node.kind}</span>
+                <span className="checkHint">{nodeKind(node.kind)}</span>
               </span>
             </label>
           ))}
@@ -415,13 +436,7 @@ export default function Reviews({ user }: { user: User }) {
     <Shell user={user}>
       <div className="workspace">
         <header>
-          <p className="eyebrow">Review desk</p>
-          <h1 className="pageTitle">Review queue</h1>
-          <p className="lede">
-            Resolve each case with one recorded outcome and the evidence you
-            relied on. Cases are ordered by creation time. Nothing here is
-            visible to employers.
-          </p>
+          <h1 className="pageTitle" style={{ margin: 0 }}>Review Queue</h1>
         </header>
 
         {flash ? (

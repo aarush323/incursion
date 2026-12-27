@@ -23,8 +23,10 @@ from fastapi import APIRouter, HTTPException
 from sqlalchemy import ForeignKey, select
 from sqlalchemy.orm import Mapped, mapped_column
 
+from ..config import settings
 from ..db import (
     Analysis,
+    AnalysisPlan,
     Base,
     Batch,
     DB,
@@ -40,11 +42,16 @@ from ..identity import Actor, Body, allow, context
 from .client import (
     BRIEF_CLAIM_LABELS,
     BRIEF_CONFIG_VERSION,
+    BRIEF_CONFLICT_LIMIT,
     BRIEF_DISCLOSURE,
     BRIEF_DISCLOSURE_VERSION,
+    BRIEF_FINDING_FAMILIES,
+    BRIEF_FINDING_SEVERITIES,
+    BRIEF_FINDING_SEVERITY_RANK,
     BRIEF_GAPS,
     BRIEF_LIMITATIONS,
     BRIEF_NEXT_STEPS,
+    BRIEF_RULE_FAMILIES,
     BRIEF_SIGNALS,
     OpenRouterClient,
 )
@@ -77,9 +84,20 @@ CONFLICT_FINDINGS: dict[str, tuple[str, str]] = {
     "padding_contradiction": ("padding_contradiction", "conflicting"),
     "uncertain_order": ("uncertain_order", "conflicting"),
     "level_zero": ("assessed_failure", "contradicting"),
+    "commit_burst_farming": ("commit_burst_farming", "conflicting"),
+    "bulk_code_dump": ("bulk_code_dump", "conflicting"),
+    "trivial_self_merged_prs": ("trivial_self_merged_prs", "conflicting"),
+    "unmodified_fork": ("unmodified_fork", "conflicting"),
+    "commit_timestamp_skew": ("commit_timestamp_skew", "conflicting"),
+    "cp_rating_spike": ("cp_rating_spike", "conflicting"),
+    "cp_burst_ac_rate": ("cp_burst_ac_rate", "conflicting"),
+    "cp_difficulty_cliff": ("cp_difficulty_cliff", "conflicting"),
+    "ml_unverified_metric_jump": ("ml_unverified_metric_jump", "conflicting"),
+    "cross_platform_contradiction": ("cross_platform_contradiction", "contradicting"),
+    "self_report_only": ("self_report_only", "conflicting"),
 }
 MAX_UNIT_ITEMS = 60
-MAX_CONFLICT_ITEMS = 12
+MAX_CONFLICT_ITEMS = BRIEF_CONFLICT_LIMIT
 
 
 class Brief(Base):
@@ -228,6 +246,7 @@ def _conflict_rows(
                 "support": support,
                 "gap": None,
                 "conflict": code,
+                "affected_count": len(actual),
             }
         )
     return rows[:MAX_CONFLICT_ITEMS], codes
@@ -245,12 +264,76 @@ def _claim_rows(report: dict) -> list[dict[str, Any]]:
     return [row for row in report.get("claims") or [] if isinstance(row, dict)]
 
 
+def _finding_summaries(
+    report: dict, evidence_ids: set[str]
+) -> list[dict[str, Any]]:
+    """Return only closed forensic facts; never reasons, refs or alternatives."""
+    summaries: list[dict[str, Any]] = []
+    for finding in report.get("findings") or []:
+        if not isinstance(finding, dict):
+            continue
+        code = finding.get("code")
+        if not isinstance(code, str) or code not in BRIEF_FINDING_FAMILIES:
+            continue
+        severity = finding.get("severity")
+        if severity not in BRIEF_FINDING_SEVERITIES:
+            severity = "unknown"
+        raw_ids = finding.get("evidence_ids")
+        count = 0
+        if isinstance(raw_ids, (list, tuple, set)):
+            count = len({str(value) for value in raw_ids} & evidence_ids)
+        summaries.append(
+            {
+                "code": code,
+                "severity": severity,
+                "rule_family": BRIEF_FINDING_FAMILIES[code],
+                "evidence_count": count,
+            }
+        )
+    summaries.sort(
+        key=lambda row: (
+            BRIEF_FINDING_SEVERITY_RANK[row["severity"]],
+            BRIEF_RULE_FAMILIES.index(row["rule_family"]),
+            row["code"],
+            -row["evidence_count"],
+        )
+    )
+    return summaries
+
+
+def _skill_summary(report: dict) -> list[dict[str, Any]]:
+    raw = report.get("skills")
+    if not isinstance(raw, dict):
+        return []
+    rows: list[dict[str, Any]] = []
+    for skill in SKILL_IDS:
+        info = raw.get(skill)
+        if not isinstance(info, dict):
+            continue
+        level = info.get("level")
+        independent = info.get("independent_count")
+        if type(level) is not int or not 1 <= level <= 4:
+            continue
+        if type(independent) is not int or independent < 0:
+            continue
+        rows.append(
+            {
+                "skill": skill,
+                "level": level,
+                "independent_count": independent,
+            }
+        )
+    return rows
+
+
 def build_packet(
     report: dict, *, batch_state: str, evidence_ids: set[str]
 ) -> dict[str, Any]:
     """Derive the smallest cited packet that is still faithful to the report."""
     evidence = {str(value) for value in evidence_ids}
     findings = _finding_codes(report)
+    finding_summaries = _finding_summaries(report, evidence)
+    skill_summary = _skill_summary(report)
     units = _unit_rows(report, evidence)
     conflict_rows, conflict_codes = _conflict_rows(report, evidence)
     selected = _select_units(units)
@@ -397,10 +480,14 @@ def build_packet(
     )
     for ordinal, item in enumerate(items, 1):
         item["ordinal"] = ordinal
+    finding_items = [item for item in items if item["kind"] == "finding"]
     conflicts = [
-        {"ordinal": item["ordinal"], "code": item["conflict"]}
-        for item in items
-        if item["kind"] == "finding"
+        {
+            "ordinal": item["ordinal"],
+            "code": item["conflict"],
+            "affected_count": row["affected_count"],
+        }
+        for item, row in zip(finding_items, conflict_rows)
     ]
     skills = sorted({row["skill"] for row in selected}, key=SKILL_IDS.index)
     return {
@@ -409,8 +496,10 @@ def build_packet(
         "partial": batch_state == "partial",
         "items": items,
         "conflicts": conflicts,
+        "findings": finding_summaries,
         "gaps": sorted(gaps),
         "skills": skills,
+        "skill_summary": skill_summary,
         "signals": signals,
         "claims": claim_payloads,
         "available_limitations": sorted(limitations, key=BRIEF_LIMITATIONS.index),
@@ -430,6 +519,9 @@ def _brief_view(row: Brief) -> dict[str, Any]:
         "limitations": row.output["limitations"],
         "next_steps": row.output["next_steps"],
         "citations": row.output["citations"],
+        "narrative_en": row.output.get("narrative_en", ""),
+        "narrative_hi": row.output.get("narrative_hi", ""),
+        "investigation_notes": row.output.get("investigation_notes", ""),
         "shared": row.shared,
         "shared_at": row.shared_at,
         "created": row.created,
@@ -468,7 +560,15 @@ async def read_brief(aid: UUID, user: Actor, db: DB):
     analysis, _ = await _candidate_analysis(db, user, aid)
     row = await db.scalar(select(Brief).where(Brief.analysis_id == analysis.id))
     review_available = await _review_available(db, analysis.id)
-    return _response("ready" if row else "none", row, review_available)
+    if row is not None:
+        state = "ready"
+    elif not settings.openrouter_api_key.strip():
+        state = "disabled"
+    else:
+        plan = await db.get(AnalysisPlan, analysis.batch_id)
+        status = plan.brief if plan and plan.analysis_id == analysis.id else "none"
+        state = status if status in {"disabled", "unresolved"} else "none"
+    return _response(state, row, review_available)
 
 
 @router.post("/analyses/{aid}/brief")
@@ -516,7 +616,7 @@ async def create_brief(aid: UUID, body: SummaryConsent, user: Actor, db: DB):
     # Close the read so no lock or open transaction is held during the call,
     # without discarding the work already accepted.
     await db.commit()
-    async with OpenRouterClient(timeout=60) as client:
+    async with OpenRouterClient(timeout=120) as client:
         result = await client.brief(packet)
     if result.state != "ok" or result.output is None:
         # A failed provider call never stores or returns a substituted summary.

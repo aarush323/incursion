@@ -1,18 +1,18 @@
 /* Fieldmark candidate evidence collection (CSS Module)
-   Palette: paper #FAF8F2 · ink #122733 · deep blue #124D70
-   hairlines #D9DEDA · burnt orange #AC4027. State colors carry text. */
+   Palette: paper #FAF8F2 · ink #0F1F2E · slate blue #124D70
+   hairlines #E2E6E3 · burnt orange #AC4027. State colors carry text. */
 
 .evRoot {
-  --ink: #122733;
+  --ink: #0f1f2e;
   --paper: #faf8f2;
   --white: #ffffff;
   --blue: #124d70;
   --blue-deep: #0e3f5c;
-  --hairline: #d9deda;
-  --line: #c9d2cc;
+  --hairline: #e2e6e3;
+  --line: #848f89;
   --accent: #ac4027;
-  --ink-soft: rgba(18, 39, 51, 0.62);
-  --wash: rgba(18, 39, 51, 0.04);
+  --ink-soft: rgba(15, 31, 46, 0.66);
+  --wash: rgba(15, 31, 46, 0.04);
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -126,8 +126,9 @@
   gap: 10px;
   padding: 14px;
   border: 1px solid var(--hairline);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--white);
+  box-shadow: var(--shadow-card);
 }
 
 .sourceCard.selected {
@@ -500,8 +501,9 @@
   align-items: center;
   padding: 12px 14px;
   border: 1px solid var(--hairline);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--white);
+  box-shadow: var(--shadow-card);
 }
 
 .progressSource {
@@ -564,8 +566,9 @@
   gap: 12px;
   padding: 16px 18px;
   border: 1px solid var(--hairline);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--white);
+  box-shadow: var(--shadow-card);
 }
 
 .histHead {
@@ -662,8 +665,9 @@
 .skillCard {
   padding: 14px 16px;
   border: 1px solid var(--hairline);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--white);
+  box-shadow: var(--shadow-card);
 }
 
 .claimHead {
@@ -811,8 +815,9 @@
 .ledgerRow {
   padding: 12px 14px;
   border: 1px solid var(--hairline);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--white);
+  box-shadow: var(--shadow-card);
 }
 
 .ledgerHead {
@@ -929,5 +934,375 @@
   .evRoot * {
     transition: none !important;
     animation: none !important;
+  }
+}
+
+/* ---------------------------------- Detail at a glance */
+
+.glance {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.evRoot .kpiGrid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr));
+  margin: 0;
+}
+
+.evRoot .kpiGreen {
+  color: var(--green);
+}
+
+.evRoot .kpiAmber {
+  color: var(--amber);
+}
+
+.evRoot .kpiRed {
+  color: var(--red);
+}
+
+.evRoot .kpiDetail {
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.evRoot section > .evHead {
+  margin-bottom: 12px;
+}
+
+/* ---------------------------------- Verified skills grid */
+
+.skillGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.skillTile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  background: var(--white);
+  box-shadow: var(--shadow-card);
+}
+
+.skillTile .claimReason {
+  margin: 0;
+}
+
+.skillUnits {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------- Collapsed technical detail */
+
+.fold {
+  min-width: 0;
+}
+
+.foldSummary {
+  cursor: pointer;
+  color: var(--blue);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+}
+
+.foldSummary:hover {
+  text-decoration: underline;
+}
+
+.claimCard .fold {
+  margin-top: 8px;
+}
+
+.fold > .ledger,
+.fold > .skillList {
+  margin-top: 10px;
+}
+
+.recordsNote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 19px;
+}
+
+/* ---------------------------------- Integrity */
+
+.integrityOk {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(31, 106, 75, 0.3);
+  border-left: 3px solid var(--green);
+  border-radius: var(--radius);
+  background: rgba(31, 106, 75, 0.07);
+  color: var(--green);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.integrityOk svg {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 720px) {
+  .skillGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------------------------------- Executive tabbed layout & platform visuals */
+
+.tabBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px;
+  padding: 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.tabBtn {
+  appearance: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: transparent;
+  color: var(--ink-soft);
+  padding: 10px 2px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 120ms ease, border-color 120ms ease;
+}
+
+.tabBtn:hover {
+  color: var(--ink);
+}
+
+.tabActive {
+  color: var(--blue) !important;
+  font-weight: 600;
+  border-bottom-color: var(--blue);
+}
+
+.tabMeta {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.execGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.execMain {
+  min-width: 0;
+}
+
+.execSide {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.sideCard {
+  padding: 18px;
+  border-radius: 12px;
+  border: 1px solid var(--hairline);
+  background: var(--white);
+  box-shadow: var(--shadow-card);
+}
+
+.sideHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.sideHead h3 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 700;
+}
+
+.sidePill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(18, 77, 112, 0.1);
+  color: var(--blue);
+}
+
+.pillGreen {
+  background: rgba(31, 106, 75, 0.12);
+  color: var(--green);
+}
+
+.pillRed {
+  background: rgba(162, 46, 31, 0.12);
+  color: var(--red);
+}
+
+.barList {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.barRow {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.barTop {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.barName {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.barMeta {
+  font-size: 12px;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.barTrack {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--wash);
+  overflow: hidden;
+}
+
+.barFill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--blue);
+}
+
+.platformStack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.platformCard {
+  padding: 12px 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.platformCard:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.platformHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.platformName {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.platformCount {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--red);
+}
+
+.platformFlags {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.platformFlagItem {
+  padding-top: 8px;
+  border-top: 1px solid var(--hairline);
+}
+
+.platformFlagItem:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.platformFlagTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.platformFlagTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.platformFlagReason {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 960px) {
+  .execGrid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

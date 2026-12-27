@@ -29,6 +29,104 @@ FAMILY_CODES = frozenset(
     {c.INTERVAL_REGULARITY, c.REPEATED_TRACE, c.IDLE_FRACTION}
 )
 
+# GitHub/GitLab Anti-LARP findings: severity, uncertainty and a benign
+# alternative explanation. A finding is an evidence state, never intent.
+GITHUB_LARP_FINDINGS: dict[str, tuple[str, str, str]] = {
+    c.COMMIT_BURST_FARMING: (
+        "high",
+        "medium",
+        (
+            "incremental edits, formatting sweeps or an automated sync running "
+            "under the same account can also produce many tiny or rapid commits"
+        ),
+    ),
+    c.BULK_CODE_DUMP: (
+        "high",
+        "medium",
+        (
+            "importing an existing project, scaffolding a template or migrating "
+            "one's own code can legitimately create a large initial commit "
+            "without pull requests or CI"
+        ),
+    ),
+    c.TRIVIAL_SELF_MERGED_PRS: (
+        "medium",
+        "medium",
+        (
+            "maintainers often self-merge small documentation or follow-up fixes "
+            "in their own repositories without external review"
+        ),
+    ),
+    c.UNMODIFIED_FORK: (
+        "medium",
+        "medium",
+        (
+            "a fork may be kept only to propose upstream changes or bookmark a "
+            "project; original work may exist outside this snapshot"
+        ),
+    ),
+    c.COMMIT_TIMESTAMP_SKEW: (
+        "medium",
+        "medium",
+        (
+            "Rebasing or cherry-picking an old branch can also separate author "
+            "and committer dates"
+        ),
+    ),
+    c.CP_RATING_SPIKE: (
+        "high",
+        "medium",
+        (
+            "an experienced programmer on a new account or calibration contests "
+            "can also produce a rapid rating increase"
+        ),
+    ),
+    c.CP_BURST_AC_RATE: (
+        "high",
+        "medium",
+        (
+            "batch-submitting pre-solved solutions during virtual/practice "
+            "contests can also produce rapid accepted submissions"
+        ),
+    ),
+    c.CP_DIFFICULTY_CLIFF: (
+        "medium",
+        "medium",
+        (
+            "solving problems primarily on another judge or practicing from "
+            "editorials can also skip the usual difficulty progression"
+        ),
+    ),
+    c.ML_UNVERIFIED_METRIC_JUMP: (
+        "medium",
+        "medium",
+        (
+            "fine-tuning or an evaluation script run outside the tracked hub can "
+            "also produce a high reported metric without tracked training lineage"
+        ),
+    ),
+    c.CROSS_PLATFORM_CONTRADICTION: (
+        "high",
+        "medium",
+        (
+            "independently verified results on another platform, a newer account "
+            "or private contest history may not be present in this snapshot"
+        ),
+    ),
+    c.SELF_REPORT_ONLY: (
+        "medium",
+        "medium",
+        (
+            "self-reported details may be genuine but lack an independently "
+            "connected platform, session or issuer source in this snapshot"
+        ),
+    ),
+}
+
+LARP_CODE_ALIASES: dict[str, tuple[str, ...]] = {
+    c.SELF_REPORT_ONLY: (c.CROSS_PLATFORM_CONTRADICTION,),
+}
+
 
 @dataclass
 class Finding:
@@ -235,6 +333,45 @@ def _signal_findings(signals: list[Signal], triage: Triage) -> None:
                     "a human must interpret intent"
                 ),
                 evidence_ids=tuple(sorted({oid for s in family_hits for oid in s.evidence_ids})),
+                severity="high",
+            )
+        )
+    larp_signals = [s for s in signals if s.code in GITHUB_LARP_FINDINGS]
+    for signal in larp_signals:
+        for code in (signal.code, *LARP_CODE_ALIASES.get(signal.code, ())):
+            severity, uncertainty, alternative = GITHUB_LARP_FINDINGS[code]
+            triage.findings.append(
+                _finding(
+                    code,
+                    signal.detail,
+                    signal.evidence_ids,
+                    severity=severity,
+                    uncertainty=uncertainty,
+                    alternative=alternative,
+                )
+            )
+            triage.review_cases.append(
+                ReviewCase(
+                    code=code,
+                    reason=signal.detail,
+                    evidence_ids=signal.evidence_ids,
+                    severity=severity,
+                )
+            )
+    # Two or more independent GitHub/GitLab LARP signals together flag the
+    # snapshot and always open a review case.
+    if len(larp_signals) >= 2:
+        triage.flagged = True
+        triage.review_cases.append(
+            ReviewCase(
+                code=c.REVIEW_REQUIRED,
+                reason=(
+                    "multiple independent GitHub activity anomaly signals observed "
+                    "together: " + ", ".join(sorted(s.code for s in larp_signals))
+                ),
+                evidence_ids=tuple(
+                    sorted({oid for s in larp_signals for oid in s.evidence_ids})
+                ),
                 severity="high",
             )
         )

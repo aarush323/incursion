@@ -51,6 +51,22 @@ async def destination(db,owner,application_id):
     check(role.active and manager.is_active and manager.is_verified)
     return application,role,manager
 
+def grounded_summary(output):
+    """Sanitized reviewer-brief language for signed cards: bounded strings
+    from the validated brief output plus closed limitation codes. Briefs
+    carry no identity fields, so nothing here can disclose PII."""
+    summary={}
+    for key in ("narrative_en","narrative_hi"):
+        value=output.get(key)
+        if isinstance(value,str):
+            text=value.strip()
+            if text and text.isprintable():summary[key]=text[:2000]
+    limits=output.get("limitations")
+    if isinstance(limits,list):
+        codes=sorted({code.strip() for code in limits if isinstance(code,str) and code.strip()})
+        if codes:summary["limitations"]=codes
+    return summary
+
 @router.post("/cards/preview")
 async def preview(body:Selection,user:Actor,db:DB):
     from .scoring import assess
@@ -74,6 +90,12 @@ async def preview(body:Selection,user:Actor,db:DB):
         shared.append({"skill":skill,"level":level,"independent_count":info["independent_count"],"basis":anchors["independent" if level==4 else "result" if level>=2 else "action"] if level else "Reviewed assessment","sources":[{"source":s,"stream":t,"authority":a} for s,t,a in facts]})
     expires=min(scope.expires,now()+timedelta(days=body.days))
     projection={"synthetic":DEMO,"skills":shared,"status":analysis.disposition,"partial":batch.state=="partial" or bool(analysis.result["gaps"]),"expires":int(expires.timestamp()),"audience":"public"}
+    if analysis.disposition=="clear":
+        from .inference.brief import Brief
+        brief=await db.scalar(select(Brief).where(Brief.analysis_id==analysis.id))
+        if brief:
+            summary=grounded_summary(brief.output or {})
+            if summary:projection["summary"]=summary
     revision=None
     if body.application_id:
         app,role,manager=await destination(db,user.id,body.application_id)
@@ -245,3 +267,20 @@ async def identity(alias:UUID,user:Actor,db:DB,request:Request):
     r=await db.scalar(select(Reveal).where(Reveal.manager==user.id,Reveal.card_id==card.id,Reveal.expires>now(),Reveal.status=="approved"))
     check(r and r.encrypted,404,"No active disclosure")
     return {"fields":json.loads(cipher.decrypt(r.encrypted)),"expires":r.expires,"assurance":"self_report"}
+
+_evaluation_report:dict|None=None
+
+@router.get("/public/evaluation")
+async def public_evaluation():
+    """Measured RP-4 holdout metrics over the frozen synthetic benchmark.
+
+    The report is deterministic: the same frozen rules and seeds reproduce
+    the same counts, so it is computed once per process and cached. Only
+    aggregate counts and rates are published; per-profile labels stay in the
+    evaluator and are never returned here.
+    """
+    global _evaluation_report
+    if _evaluation_report is None:
+        from .evaluation.run import measured_report
+        _evaluation_report=measured_report()
+    return {"report":_evaluation_report,"checked_at":now()}

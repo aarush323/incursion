@@ -112,7 +112,7 @@ export const COPY: Record<Locale, Copy> = {
     onlineUnconfirmed: 'Current status could not be confirmed',
     checkedLine: 'Checked against the issuer service on {time}.',
     evidenceTitle: 'Approved evidence',
-    noSkills: 'No skills were disclosed in this passport.',
+    noSkills: 'No skills were disclosed in this work record.',
     level: 'Level {level}',
     observations: 'Independent work units · {count}',
     noSource: 'No source listed',
@@ -122,7 +122,7 @@ export const COPY: Record<Locale, Copy> = {
       'Partial evidence: some requested skills had no permitted evidence.',
     limitStatus: 'Assessment status: {status}.',
     limitNoIdentity:
-      'Identity fields are not included in this public passport.',
+      'Identity fields are not included in this public work record.',
     limitExpiry: 'This share expires on {date}.',
     fieldsTitle: 'Disclosable fields',
     fieldsNone: 'No identity fields are attached to this card.',
@@ -146,28 +146,28 @@ export const COPY: Record<Locale, Copy> = {
     tamperRestored: 'The original token was restored and verified again.',
     importTitle: 'Verify a signed blind file',
     importLede:
-      'Choose a Fieldmark blind file (JSON or raw token) saved from a passport. It is verified in this browser only — nothing is uploaded, and keys embedded in the file are never trusted.',
+      'Choose a Fieldmark blind file (JSON or raw token) saved from a work record. It is verified in this browser only — nothing is uploaded, and keys embedded in the file are never trusted.',
     importChoose: 'Choose blind file',
     importAnother: 'Verify another file',
-    importBadFile: 'This file is not a Fieldmark blind passport.',
+    importBadFile: 'This file is not a Fieldmark blind work record.',
     fileChecks: 'File checks',
     fileSigVerified: 'Signature verified against the issuer key',
-    failTitle: 'Passport unavailable',
+    failTitle: 'Work record unavailable',
     failSignature:
-      'This passport failed its integrity check. Its content was not shown.',
+      'This work record failed its integrity check. Its content was not shown.',
     failHandle: 'The signed card does not match this link.',
     failAudience:
       'This card is bound to a specific audience and is not public.',
     failSchema:
-      'This passport has an unexpected structure. Its content was not shown.',
+      'This work record has an unexpected structure. Its content was not shown.',
     failStatus:
       'The issuer service cannot confirm this card is currently active.',
     retry: 'Retry',
     retryKeys: 'Retry issuer key',
-    loading: 'Checking this passport…',
+    loading: 'Checking this work record…',
     verifyFileLink: 'Verify a file',
     signIn: 'Sign in',
-    noHandleTitle: 'Verify a passport',
+    noHandleTitle: 'Verify a work record',
     noHandleLede:
       'Choose a signed blind file to check in this browser, or open the full verification link a candidate or issuer shared with you.',
   },

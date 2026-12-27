@@ -565,7 +565,7 @@ def test_gitlab_public_approvals_emit_reviews():
     assert rv["facts"]["reviewer_is_author"] is True
     assert rv["facts"]["submitted_at"] is None
     assert rv["occurred_at"] is None
-    assert rv["time_kind"] == "event"
+    assert rv["time_kind"] == "snapshot"
     checks = by_stream.get("checks", [])
     assert len(checks) == 1 and checks[0]["facts"]["result"] == "pass"
 

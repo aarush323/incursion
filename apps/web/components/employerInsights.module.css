@@ -59,7 +59,7 @@
   border: 1px solid var(--hairline);
   border-left-width: 3px;
   border-radius: 0 var(--radius) var(--radius) 0;
-  background: var(--paper);
+  background: var(--tint);
 }
 
 .stateNote > svg {
@@ -189,6 +189,7 @@
   align-items: center;
   min-height: 24px;
   padding: 3px 10px;
+  border: 1px solid var(--hairline);
   border-radius: 999px;
   background: var(--wash);
   color: var(--ink-soft);
@@ -213,9 +214,17 @@
   padding: 12px 14px;
   border: 1px solid var(--hairline);
   border-radius: var(--radius);
-  background: var(--paper);
+  background: var(--tint);
   font-size: 14px;
   line-height: 20px;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease;
+}
+
+.resultRow:hover {
+  border-color: rgba(18, 77, 112, 0.3);
+  background: var(--white);
 }
 
 .resultAlias {
@@ -287,7 +296,7 @@
 .bar {
   display: block;
   overflow: hidden;
-  height: 10px;
+  height: 8px;
   border: 1px solid var(--hairline);
   border-radius: 999px;
   background: var(--wash);
@@ -298,6 +307,7 @@
   height: 100%;
   border-radius: 999px;
   background: var(--blue);
+  transition: width 220ms ease;
 }
 
 .analyticsCount {
@@ -353,8 +363,9 @@
   min-width: 0;
   padding: 16px;
   border: 1px solid var(--hairline);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--white);
+  box-shadow: var(--shadow-card);
 }
 
 .compareHead {
@@ -498,7 +509,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .barFill {
+  .barFill,
+  .resultRow {
     transition: none;
   }
 }

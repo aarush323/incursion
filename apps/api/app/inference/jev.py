@@ -1,11 +1,12 @@
-"""Opt-in Jev Decision API adapter for the two closed inference contracts.
+"""Jev Decision API adapter for the core closed inference contracts.
 
 One fixed choice model, one fixed question per call. Only sanitized contract
 values leave the process: the decision pair for relevance and the four role
 cues for JD importance. There is no fallback model and no synthesized answer;
 a missing key, transport failure or off-contract output stays disabled or
-unresolved. Jev probabilities and confidence are validated but never used:
-the deterministic scoring path consumes only the discrete choice.
+unresolved. Jev probabilities and confidence are validated
+but never used: deterministic validation and scoring consume only the discrete
+choice.
 """
 
 from __future__ import annotations
@@ -98,8 +99,10 @@ def _answer(payload: object, question: str, options: tuple[str, ...]) -> str | N
 class JevClient:
     """Decision API client for the relevance and JD importance contracts.
 
-    Construct with the site key and an optional test transport. Calls made
-    outside the async context manager resolve to unresolved without a request.
+    Construct with the site key and an optional test transport. Remote calls
+    default to an IPv4 local address so OpenRouter's alpha endpoint does not
+    stall on an IPv6 fallback. Calls made outside the async context manager
+    resolve to unresolved without a request.
     """
 
     def __init__(
@@ -114,9 +117,12 @@ class JevClient:
         self._client: httpx.AsyncClient | None = None
 
     async def __aenter__(self) -> Self:
+        transport = self._transport
+        if transport is None:
+            transport = httpx.AsyncHTTPTransport(local_address="0.0.0.0")
         self._client = httpx.AsyncClient(
             timeout=httpx.Timeout(self._timeout),
-            transport=self._transport,
+            transport=transport,
         )
         return self
 
@@ -213,9 +219,11 @@ class JevClient:
                 for start in range(0, len(items), 4):
                     group = request["items"][start : start + 4]
                     answers = await asyncio.gather(*(classify(item) for item in group))
-                    for status, choice in answers:
+                    for answer_status, choice in answers:
+                        if answer_status is not None:
+                            status = answer_status
                         if choice is None:
-                            return PriorityResult("unresolved", status)
+                            return PriorityResult("unresolved", answer_status)
                         importances.append(choice)
         except TimeoutError:
             return PriorityResult("unresolved")

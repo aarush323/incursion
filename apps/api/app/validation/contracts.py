@@ -212,6 +212,17 @@ REVIEW_REQUIRED = "review_required"
 INVALID_CLAIM = "invalid_claim"
 LEVEL_ZERO = "level_zero"
 DUPLICATE_EVENT = "duplicate_event"
+COMMIT_BURST_FARMING = "commit_burst_farming"
+BULK_CODE_DUMP = "bulk_code_dump"
+TRIVIAL_SELF_MERGED_PRS = "trivial_self_merged_prs"
+UNMODIFIED_FORK = "unmodified_fork"
+COMMIT_TIMESTAMP_SKEW = "commit_timestamp_skew"
+CP_RATING_SPIKE = "cp_rating_spike"
+CP_BURST_AC_RATE = "cp_burst_ac_rate"
+CP_DIFFICULTY_CLIFF = "cp_difficulty_cliff"
+ML_UNVERIFIED_METRIC_JUMP = "ml_unverified_metric_jump"
+CROSS_PLATFORM_CONTRADICTION = "cross_platform_contradiction"
+SELF_REPORT_ONLY = "self_report_only"
 
 SEVERITIES: frozenset[str] = frozenset({"low", "medium", "high"})
 UNCERTAINTIES: frozenset[str] = frozenset({"low", "medium", "high"})

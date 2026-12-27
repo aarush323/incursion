@@ -6,8 +6,10 @@ never read. Provenance proves a repository workflow built the file, not who
 wrote it, so ownership stays unknown and workflow_ref is an opaque HMAC of
 the publisher workflow path. attestation is valid or invalid only after
 cryptographic verification (pypi-attestations when installed, run in a
-worker thread); without a verifier it stays unavailable. A 404 provenance
-response records unavailable and a 403 adds upstream_error.
+worker thread against the bundle's embedded transparency log entries, so
+no verifier-side network calls happen and the result is deterministic);
+without a verifier it stays unavailable. A 404 provenance response records
+unavailable and a 403 adds upstream_error.
 """
 
 from __future__ import annotations
@@ -89,7 +91,14 @@ def _verify_provenance(
                 continue
             for attestation in bundle.attestations:
                 try:
-                    attestation.verify(identity=bundle.publisher, dist=distribution)
+                    # Offline: PyPI provenance bundles embed their Rekor log
+                    # entries, so the full cryptographic check runs locally.
+                    # Online mode would refresh the TUF trust root over the
+                    # network, which stalls on some hosts and would blur the
+                    # line between "failed verification" and "network error".
+                    attestation.verify(
+                        identity=bundle.publisher, dist=distribution, offline=True
+                    )
                     verified = True
                 except AttestationError:
                     continue

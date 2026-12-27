@@ -63,9 +63,9 @@ export function Start({
                 {invite
                   ? 'Private invitation'
                   : login === 'employer'
-                    ? 'Hiring workspace'
+                    ? 'Hiring console'
                     : login === 'candidate'
-                      ? 'Personal workspace'
+                      ? 'Candidate workspace'
                       : 'Secure workspace'}
               </div>
               <h1>Welcome back.</h1>
@@ -102,29 +102,30 @@ export function Start({
           ) : (
             <>
               <div className="eyebrow">
-                <span className="rule" /> Skill passport
+                <span className="rule" /> Verified proof of work
               </div>
               <h1>
-                Let your work
+                Hire by real work,
                 <br />
-                <em>speak for you.</em>
+                <em>not résumé claims.</em>
               </h1>
               <p>
-                Build a verifiable skill passport from your projects and
-                results. You choose what to share and who sees it.
+                Turn real coding sessions, commits, and problem-solving into a
+                tamper-evident work record. Candidates stay blind until they
+                choose to reveal their name and college to an employer.
               </p>
               <div className="heroActions">
                 <Link
                   className="primary"
                   href={user ? home(user) : '/login/candidate'}
                 >
-                  {user ? 'Open workspace' : 'Build my passport'}
+                  {user ? 'Open workspace' : 'Build my work record'}
                   <ArrowRight />
                 </Link>
                 {!user && (
                   <Link className="textLink" href="/login/employer">
                     <BriefcaseBusiness />
-                    Review applicants
+                    Open hiring console
                   </Link>
                 )}
               </div>
@@ -137,9 +138,14 @@ export function Start({
           <ShieldCheck size={18} /> Identity stays private until you choose to
           share it.
         </span>
-        <Link className="textLink" href="/verify">
-          Verify a passport <ArrowUpRight />
-        </Link>
+        <span className="row">
+          <Link className="textLink" href="/evaluation">
+            Benchmark &amp; evaluation <ArrowUpRight />
+          </Link>
+          <Link className="textLink" href="/verify">
+            Verify a record <ArrowUpRight />
+          </Link>
+        </span>
       </footer>
     </main>
   )

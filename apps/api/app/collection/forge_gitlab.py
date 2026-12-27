@@ -659,7 +659,9 @@ class GitLabAdapter:
                     event_ref=derive_ref("approval", f"{self.project_id}:{iid}:{user_id}"),
                     artifact_ref=change_ref,
                     occurred_at=None,
-                    time_kind="event",
+                    # The approvals API exposes no timestamp; per docs/01 the
+                    # record is a snapshot as of collection, never an event.
+                    time_kind="snapshot",
                     authority="platform",
                     ownership=self.ownership,
                     facts={

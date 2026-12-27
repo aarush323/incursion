@@ -197,8 +197,14 @@ def make_client(*, base_url: str | None = None, headers: dict[str, str] | None =
     merged = {"User-Agent": USER_AGENT}
     if headers:
         merged.update(headers)
+    # Pin the local address to IPv4: on hosts with broken IPv6 routes the
+    # default happy-eyeballs path stalls for ~30s before falling back.
     return httpx.AsyncClient(
-        base_url=base_url, headers=merged, timeout=DEFAULT_TIMEOUT, follow_redirects=False
+        base_url=base_url,
+        headers=merged,
+        timeout=DEFAULT_TIMEOUT,
+        follow_redirects=False,
+        transport=httpx.AsyncHTTPTransport(local_address="0.0.0.0"),
     )
 
 

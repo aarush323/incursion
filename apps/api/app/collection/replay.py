@@ -18,20 +18,62 @@ def generate(source:str,example:str,end:datetime,seed:int=0)->list[dict]:
     repeated=example=="ridge"
     extended=example=="terrace"
     if source=="rings":
-        for i in range(3):
-            sid=ref(f"session{i}")
-            artifact=f"artifact{i}"
-            task=ref(f"task{i}")
-            rev=ref("delivery" if repeated else f"rev{i}")
-            offset=i*7200
-            duration=5400 if extended else 1200
-            idle=5200 if extended else 0 if repeated else 85
-            add("sessions",offset,artifact,dict(session_ref=sid,duration_s=duration,
-                active_s=duration-idle,idle_s=idle,completed_tasks=1))
-            for j,(action,result) in enumerate([("edit","complete"),("test","fail"),("edit","complete"),("run","complete"),("test","pass"),("workflow","complete")]):
-                t=60*(j+1) if repeated else [3,15,127,146,172,195][j] if extended else [20,85,320,490,820,935][j]+i*7*j
-                add("workflow",offset+t,artifact,dict(session_ref=sid,task_ref=task,
-                    check_ref=ref(f"check{i}"),action=action,result=result,revision_ref=rev if j>=2 else ref(f"before{i}")))
+        if repeated:
+            # Scripted deliveries: one workflow replayed per task and counted
+            # as separate deliveries, so one revision completes under three
+            # tasks with identical event sequences.
+            for i in range(3):
+                sid=ref(f"session{i}")
+                artifact=f"artifact{i}"
+                task=ref(f"task{i}")
+                rev=ref("delivery")
+                offset=i*7200
+                add("sessions",offset,artifact,dict(session_ref=sid,duration_s=1200,
+                    active_s=1200,idle_s=0,completed_tasks=1))
+                for j,(action,result) in enumerate([("edit","complete"),("test","fail"),("edit","complete"),("run","complete"),("test","pass"),("workflow","complete")]):
+                    add("workflow",offset+60*(j+1),artifact,dict(session_ref=sid,task_ref=task,
+                        check_ref=ref(f"check{i}"),action=action,result=result,revision_ref=rev if j>=2 else ref(f"before{i}")))
+        elif extended:
+            # Padded session: mostly idle with evenly spaced activity bursts
+            # that contradict the claimed active time. A per-task spacer step
+            # keeps the sequences distinct so only time padding repeats.
+            patterns=[
+                [("edit","complete"),("test","fail"),("edit","complete"),("test","pass")],
+                [("edit","complete"),("run","unknown"),("test","fail"),("edit","complete"),("test","pass")],
+                [("edit","complete"),("test","fail"),("edit","complete"),("run","unknown"),("test","pass")],
+            ]
+            for i in range(3):
+                sid=ref(f"session{i}")
+                artifact=f"artifact{i}"
+                task=ref(f"task{i}")
+                rev=ref(f"rev{i}")
+                offset=i*7200
+                add("sessions",offset,artifact,dict(session_ref=sid,duration_s=7200,
+                    active_s=600,idle_s=6600,completed_tasks=1))
+                for j in range(24):
+                    action,result=patterns[i][j%len(patterns[i])]
+                    add("workflow",offset+10+15*j,artifact,dict(session_ref=sid,task_ref=task,
+                        check_ref=ref(f"check{i}"),action=action,result=result,revision_ref=rev if j>=2 else ref(f"before{i}")))
+        else:
+            # Genuine recovery: every task contains a failed test, an edit and
+            # a passing rerun under the same check, with sequences that differ
+            # between tasks and activity spanning the claimed active time.
+            stories=[
+                [("edit","complete"),("test","fail"),("edit","complete"),("test","pass"),("run","complete"),("workflow","complete")],
+                [("run","complete"),("edit","complete"),("test","fail"),("edit","complete"),("test","pass"),("workflow","complete")],
+                [("edit","complete"),("run","complete"),("test","fail"),("edit","complete"),("test","pass"),("workflow","complete")],
+            ]
+            for i in range(3):
+                sid=ref(f"session{i}")
+                artifact=f"artifact{i}"
+                task=ref(f"task{i}")
+                rev=ref(f"rev{i}")
+                offset=i*7200
+                add("sessions",offset,artifact,dict(session_ref=sid,duration_s=1500,
+                    active_s=1100,idle_s=400,completed_tasks=1))
+                for j,(action,result) in enumerate(stories[i]):
+                    add("workflow",offset+[20,180,420,640,900,1150][j]+i*7*j,artifact,dict(session_ref=sid,task_ref=task,
+                        check_ref=ref(f"check{i}"),action=action,result=result,revision_ref=rev if j>=2 else ref(f"before{i}")))
     elif source=="github":
         for i in range(3):
             revision=ref(f"rev{i}")

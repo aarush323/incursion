@@ -4,16 +4,16 @@
 
 .reRoot,
 .mmRoot {
-  --ink: #122733;
+  --ink: #0f1f2e;
   --paper: #faf8f2;
   --white: #ffffff;
   --blue: #124d70;
   --blue-deep: #0e3f5c;
-  --hairline: #d9deda;
-  --line: #c9d2cc;
+  --hairline: #e2e6e3;
+  --line: #848f89;
   --accent: #ac4027;
-  --ink-soft: rgba(18, 39, 51, 0.62);
-  --wash: rgba(18, 39, 51, 0.04);
+  --ink-soft: rgba(15, 31, 46, 0.66);
+  --wash: rgba(15, 31, 46, 0.04);
 }
 
 .reRoot *,
@@ -116,7 +116,7 @@
   padding: 2px;
   background: var(--white);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius);
 }
 
 .reSegBtn {
@@ -126,7 +126,7 @@
   font-size: 14px;
   line-height: 20px;
   padding: 7px 14px;
-  border-radius: 4px;
+  border-radius: 6px;
   cursor: pointer;
   transition: background-color 120ms ease, color 120ms ease;
 }
@@ -170,7 +170,7 @@
 .reSelect {
   width: 100%;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: var(--white);
   color: var(--ink);
   font: inherit;
@@ -182,7 +182,17 @@
 .reTextarea:hover,
 .reNumber:hover,
 .reSelect:hover {
-  border-color: #b4beb8;
+  border-color: var(--ink-soft);
+}
+
+.reInput:focus-visible,
+.reTextarea:focus-visible,
+.reNumber:focus-visible,
+.reSelect:focus-visible {
+  border-color: var(--blue);
+  outline: 2px solid var(--blue);
+  outline-offset: 0;
+  box-shadow: var(--ring);
 }
 
 .reTextarea {
@@ -211,7 +221,8 @@
   gap: 12px;
   background: var(--white);
   border: 1px solid var(--hairline);
-  border-radius: 6px;
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
   padding: 20px;
 }
 
@@ -240,7 +251,7 @@
   padding: 10px 12px;
   border: 1px solid var(--hairline);
   border-left: 3px solid var(--blue);
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: var(--wash);
   font-size: 12px;
   line-height: 17px;
@@ -263,7 +274,7 @@
   align-items: center;
   gap: 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: var(--blue);
   color: var(--white);
   font-size: 14px;
@@ -271,7 +282,10 @@
   font-weight: 500;
   padding: 10px 16px;
   cursor: pointer;
-  transition: background-color 120ms ease;
+  box-shadow: 0 1px 2px rgba(15, 31, 46, 0.16);
+  transition:
+    background-color 140ms ease,
+    box-shadow 140ms ease;
 }
 
 .rePrimary:hover {
@@ -290,7 +304,7 @@
   gap: 6px;
   margin: 0;
   padding: 10px 12px;
-  border-radius: 6px;
+  border-radius: var(--radius);
   font-size: 13px;
   line-height: 18px;
 }
@@ -349,7 +363,7 @@
   align-items: center;
   gap: 6px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: var(--white);
   color: var(--ink);
   font-size: 13px;
@@ -380,7 +394,7 @@
   margin: 0;
   padding: 20px 16px;
   border: 1px dashed var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius);
   color: var(--ink-soft);
   font-size: 14px;
   line-height: 20px;
@@ -433,7 +447,7 @@
   align-items: center;
   gap: 4px;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: 6px;
   padding: 2px 6px;
   font-size: 11px;
   line-height: 16px;
@@ -503,7 +517,7 @@
   width: 48px;
   height: 40px;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: transparent;
   color: var(--ink-soft);
   cursor: pointer;
@@ -572,7 +586,7 @@
   align-items: center;
   gap: 8px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: var(--white);
   color: var(--ink);
   font-size: 13px;
@@ -616,7 +630,7 @@
   display: inline-flex;
   align-items: center;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: 6px;
   padding: 2px 6px;
   font-size: 11px;
   line-height: 16px;
@@ -658,7 +672,7 @@
 
 .rePriorityOption {
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: 6px;
   background: var(--white);
   color: var(--ink-soft);
   font-size: 11px;
@@ -707,7 +721,7 @@
   margin-top: 12px;
   padding: 12px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: var(--wash);
 }
 
@@ -829,7 +843,7 @@
   align-items: center;
   gap: 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: var(--blue);
   color: var(--white);
   font-size: 15px;
@@ -854,8 +868,8 @@
 .mmRoot {
   background: var(--white);
   border: 1px solid var(--hairline);
-  border-radius: 6px;
-  box-shadow: 0 1px 2px rgba(18, 39, 51, 0.05);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
   padding: 20px;
   color: var(--ink);
   font-family: inherit;
@@ -975,7 +989,7 @@
   width: 100%;
   padding: 14px 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -1124,7 +1138,7 @@
 .mmUnknownBadge {
   flex: 0 0 auto;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: 6px;
   padding: 2px 8px;
   font-size: 11px;
   line-height: 16px;

@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, FileBadge, ShieldCheck, UserRound } from 'lucide-react'
 import { api, date, explain, label, useRead, useTask } from '../lib/api'
 import type { Invitation, Role, User } from '../lib/types'
-import { Brand, Loading, Notice, SignOut, Status } from './Common'
+import { Brand, Dialog, Loading, Notice, SignOut, Status } from './Common'
 
 type Preview = Role & { organization: string }
 type Accepted = Preview & { application_id: string }
@@ -29,17 +29,17 @@ function Shell({
       </a>
       <aside className="workSide">
         <Brand />
-        <nav className="workNav" aria-label="Personal workspace">
+        <nav className="workNav" aria-label="Candidate workspace">
           <Link
             href="/passport"
             aria-current={current === 'passport' ? 'page' : undefined}
           >
             <FileBadge aria-hidden="true" />
-            Passport
+            Work record
           </Link>
           <Link href="/verify">
             <ShieldCheck aria-hidden="true" />
-            Verify a passport
+            Verify a record
           </Link>
         </nav>
         <div className="workSideFoot">
@@ -134,7 +134,7 @@ function InviteView({ user }: { user: User }) {
         <header>
           <p className="eyebrow">
             <UserRound aria-hidden="true" size={16} />
-            Private invitation
+            Private hiring invitation
           </p>
           <h1 className="pageTitle">Preview the request</h1>
           <p className="lede">
@@ -151,7 +151,7 @@ function InviteView({ user }: { user: User }) {
               sent, or ask them to create a new invitation.
             </p>
             <Link className="button secondary" href="/passport">
-              Go to your passport
+              Go to your work record
             </Link>
           </div>
         ) : previewError ? (
@@ -238,18 +238,34 @@ function InviteView({ user }: { user: User }) {
 function Workspace({ user }: { user: User }) {
   const [analysis, setAnalysis] = useState<string | null>(null)
   const [generation, setGeneration] = useState(0)
+  const [withdrawing, setWithdrawing] = useState<Invitation | null>(null)
   const applications = useRead<Invitation[]>('/me/applications')
+  const { run, busy, error, setError } = useTask()
+
+  const openWithdraw = (application: Invitation) => {
+    setError('')
+    setWithdrawing(application)
+  }
+
+  const closeWithdraw = () => {
+    setError('')
+    setWithdrawing(null)
+  }
+
+  const withdraw = () =>
+    run(async () => {
+      if (!withdrawing) return
+      await api('/applications/' + withdrawing.application_id + '/withdraw', {})
+      setWithdrawing(null)
+      applications.refresh()
+    })
 
   return (
     <Shell user={user} current="passport">
       <div className="workspace">
-        <header>
-          <p className="eyebrow">Personal workspace</p>
-          <h1 className="pageTitle">Your passport</h1>
-          <p className="lede">
-            Roles you have joined, and what each employer can see. Your account
-            remains yours; an invitation never transfers ownership.
-          </p>
+        <header style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <h1 className="pageTitle" style={{ margin: 0 }}>{user.alias || 'Candidate Workspace'}</h1>
+          <span style={{ fontSize: 13, color: 'var(--ink-soft)' }}>Verified Proof of Work</span>
         </header>
 
         <Evidence
@@ -271,15 +287,9 @@ function Workspace({ user }: { user: User }) {
 
         <section>
           <header className="sectionHead">
-            <div>
-              <h2 className="sectionTitle" style={{ marginTop: 0 }}>
-                Applications
-              </h2>
-              <p className="lede">
-                One row per role you have accepted. Search and cohort consent
-                starts off and is shown exactly as stored.
-              </p>
-            </div>
+            <h2 className="sectionTitle" style={{ marginTop: 0 }}>
+              Applications
+            </h2>
           </header>
 
           {applications.error ? (
@@ -310,7 +320,26 @@ function Workspace({ user }: { user: User }) {
                       · published {date(application.created)}
                     </span>
                   </div>
-                  <Status value={application.stage} />
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      gap: 8,
+                    }}
+                  >
+                    <Status value={application.stage} />
+                    {application.stage !== 'withdrawn' ? (
+                      <button
+                        className="button secondary"
+                        disabled={busy}
+                        aria-label={`Withdraw application to ${application.title}`}
+                        onClick={() => openWithdraw(application)}
+                      >
+                        Withdraw
+                      </button>
+                    ) : null}
+                  </div>
                   <div className="metric">
                     <span className="metricValue">
                       {application.search_allowed ? 'Allowed' : 'Off'}
@@ -333,6 +362,30 @@ function Workspace({ user }: { user: User }) {
               ))}
             </ul>
           )}
+
+          {withdrawing ? (
+            <Dialog title="Withdraw this application" close={closeWithdraw}>
+              <p className="lede">
+                Withdrawing ends {withdrawing.organization}’s access to this
+                application for “{withdrawing.title}”. Your work record, your
+                collected evidence and every other application stay as they
+                are; nothing unrelated is deleted.
+              </p>
+              <div className="panelActions">
+                <button className="button" onClick={withdraw} disabled={busy}>
+                  {busy ? 'Withdrawing…' : 'Withdraw application'}
+                </button>
+                <button
+                  className="button secondary"
+                  onClick={closeWithdraw}
+                  disabled={busy}
+                >
+                  Keep application
+                </button>
+              </div>
+              {error ? <Notice error={error} /> : null}
+            </Dialog>
+          ) : null}
         </section>
       </div>
     </Shell>

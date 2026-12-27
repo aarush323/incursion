@@ -1,6 +1,9 @@
 "use client";
 
-import Brief from "./Brief";
+import Brief, { findingArea, findingTitle } from "./Brief";
+import Scoreboard from "./Scoreboard";
+import EvidenceVisuals from "./EvidenceVisuals";
+import ForensicFlags from "./ForensicFlags";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -355,6 +358,20 @@ const verdictTone = (value: string) =>
 const severityTone = (value: string) =>
   value === "high" ? "red" : value === "medium" ? "amber" : "blue";
 
+const DISPOSITION_LABELS: Record<string, string> = {
+  clear: "Clear",
+  review: "Needs review",
+  flagged: "Flagged",
+};
+
+const DISPOSITION_TONE: Record<string, string> = {
+  clear: "kpiGreen",
+  review: "kpiAmber",
+  flagged: "kpiRed",
+};
+
+const RECORD_PREVIEW = 50;
+
 const isUuid = (value: string) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 
@@ -566,6 +583,8 @@ function CollectView({
   const [days, setDays] = useState(90);
   const [expiresDays, setExpiresDays] = useState(30);
   const [consent, setConsent] = useState(false);
+  const [inferenceAllowed, setInferenceAllowed] = useState(true);
+  const [summaryAllowed, setSummaryAllowed] = useState(true);
   const [claims, setClaims] = useState<string[]>([]);
   const [file, setFile] = useState<File | null>(null);
   const [kind, setKind] = useState<"resume" | "certificate" | "cp_image">(
@@ -673,14 +692,14 @@ function CollectView({
         targets: synthetic ? fixtureTargets : liveTargets,
         days: Math.min(3650, Math.max(1, days)),
         expires_days: Math.min(365, Math.max(1, expiresDays)),
-        inference_allowed: true,
+        inference_allowed: inferenceAllowed,
       };
       const grant = await api<ScopeGrant>("/collection/scopes", payload);
       const started = await api<BatchStarted>("/collection/batches", {
         scope_id: grant.scope_id,
         claims,
-        skills: [...DECISION_SKILLS],
-        summary_disclosure: "brief-v1",
+        skills: inferenceAllowed ? [...DECISION_SKILLS] : [],
+        summary_disclosure: summaryAllowed ? "brief-v1" : null,
       });
       onStarted(started.batch_id);
     });
@@ -1121,6 +1140,38 @@ function CollectView({
               never change claims, scores or verdicts.
             </span>
           </label>
+          <p className={styles.sectionNote}>
+            Fieldmark’s LangGraph agent runs on the sanitized evidence facts
+            from this collection — never your identity, raw records or
+            credentials — using Jev and an OpenRouter LLM to check skill
+            relevance and write the English &amp; Hindi skill summary. Both
+            steps are on by default; clear either box to turn it off for this
+            collection.
+          </p>
+          <label className={styles.consentCheck}>
+            <input
+              type="checkbox"
+              checked={inferenceAllowed}
+              onChange={(event) => setInferenceAllowed(event.target.checked)}
+            />
+            <span>
+              AI skill-relevance checks (Jev through OpenRouter). Sends
+              sanitized evidence facts only, never identity, raw text or
+              credentials.
+            </span>
+          </label>
+          <label className={styles.consentCheck}>
+            <input
+              type="checkbox"
+              checked={summaryAllowed}
+              onChange={(event) => setSummaryAllowed(event.target.checked)}
+            />
+            <span>
+              AI plain-language English &amp; Hindi skill summary and reviewer
+              brief (OpenRouter LLM), generated from sanitized evidence facts
+              only.
+            </span>
+          </label>
         </div>
       </section>
 
@@ -1320,6 +1371,8 @@ function DetailView({
   const detail = useRead<AnalysisDetail>(`/analyses/${analysisId}`);
   const report = detail.data?.report;
   const [polling, setPolling] = useState(true);
+  const [showAllRecords, setShowAllRecords] = useState(false);
+  const [activeTab, setActiveTab] = useState<"overview" | "proof" | "records">("overview");
   const activity = useRead<AnalysisActivity>(
     `/analyses/${analysisId}/activity`,
     polling ? 2000 : 0,
@@ -1379,16 +1432,35 @@ function DetailView({
     return { claims, skills };
   }, [report, detail.data]);
 
+  const events = detail.data?.events ?? [];
+  const records = report?.manifest.counts.observations ?? events.length;
+  const demonstrated = report ? Object.entries(report.skills) : [];
+  const sources = [...new Set(events.map((event) => event.source))];
+  const independentUnits =
+    demonstrated.reduce(
+      (total, [, info]) => total + info.independent_count,
+      0,
+    ) || (report?.units.length ?? 0);
+  const visibleEvents = showAllRecords
+    ? events
+    : events.slice(0, RECORD_PREVIEW);
+
+  const findingsByPlatform = useMemo(() => {
+    const groups = new Map<string, FindingInfo[]>();
+    for (const f of report?.findings ?? []) {
+      const area = findingArea(f.code);
+      const list = groups.get(area) ?? [];
+      list.push(f);
+      groups.set(area, list);
+    }
+    return [...groups.entries()];
+  }, [report]);
+
   return (
     <div className={styles.evRoot}>
       <header className={styles.evHead}>
         <div>
-          <p className="eyebrow">Candidate evidence</p>
-          <h2>Analysis</h2>
-          <p>
-            Every claim is checked against the collected records. Unknown
-            evidence is shown as unknown, never scored as zero.
-          </p>
+          <h2>Proof-of-Work Analysis</h2>
         </div>
         <div className={styles.evActions}>
           <button className="button secondary" onClick={onBack}>
@@ -1417,130 +1489,220 @@ function DetailView({
         <Loading />
       ) : (
         <>
-          <section className="panel">
-            <div className={styles.detailHead}>
-              <Status value={report.disposition} />
-              <span className={styles.detailMeta}>
-                Created {time(detail.data.created)} · revision{" "}
-                {detail.data.revision}
-              </span>
-            </div>
-            <p className={styles.detailMeta}>
-              {report.manifest.counts.observations ?? detail.data.events.length}{" "}
-              observations · {report.claims.length} claims ·{" "}
-              {Object.keys(report.skills).length} skills
-            </p>
-            {report.review.required ? (
-              <p className={styles.warnNote} style={{ marginTop: 12 }}>
-                This evidence was sent for human review. A reviewer decision
-                replaces this analysis; nothing here is endorsed while review is
-                open.
-              </p>
-            ) : null}
-          </section>
-
-          {report.claims.length > 0 ? (
-            <section>
-              <header className={styles.evHead}>
-                <div>
-                  <h2>Claims</h2>
-                  <p>
-                    Each claim is shown as supported, contradicted, conflicting
-                    or insufficient. A missing source never refutes a claim.
-                  </p>
-                </div>
-              </header>
-              <ul className={styles.claimList}>
-                {report.claims.map((claim, index) => (
-                  <li
-                    key={`${claim.predicate}-${index}`}
-                    className={styles.claimCard}
-                  >
-                    <div className={styles.claimHead}>
-                      <span className={styles.claimName}>
-                        {PREDICATE_LABELS[claim.predicate] ??
-                          label(claim.predicate)}
-                      </span>
-                      <span
-                        className={`${styles.verdict} ${styles[verdictTone(claim.label)]}`}
-                      >
-                        {label(claim.label)}
-                      </span>
-                      {claim.review_required ? (
-                        <span className={styles.ledgerTag}>review needed</span>
-                      ) : null}
-                    </div>
-                    <p className={styles.claimReason}>{claim.reason}</p>
-                    {claim.evidence_ids.length > 0 ? (
-                      (paths.claims.get(index) ?? []).map((steps) => (
-                        <PathChain
-                          key={steps.map((step) => step.id).join(">")}
-                          steps={steps}
-                        />
-                      ))
-                    ) : (
-                      <p className={styles.pathEmpty}>
-                        No collected record matched this claim.
-                      </p>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-
-          {Object.keys(report.skills).length > 0 ? (
-            <section>
-              <header className={styles.evHead}>
-                <div>
-                  <h2>Skill evidence</h2>
-                  <p>
-                    Demonstrated skills with their depth, independent
-                    confirmation and the records behind them.
-                  </p>
-                </div>
-              </header>
-              <ul className={styles.skillList}>
-                {Object.entries(report.skills).map(([skill, info]) => (
-                  <li key={skill} className={styles.skillCard}>
-                    <div className={styles.skillTop}>
-                      <span className={styles.skillName}>
-                        {skillLabel(skill)}
-                      </span>
-                      <Meter level={info.level} />
-                      <span className={styles.skillMeta}>
-                        {info.independent_count} independent confirmation
-                        {info.independent_count === 1 ? "" : "s"}
-                      </span>
-                    </div>
-                    <p className={styles.claimReason}>{info.reason}</p>
-                    {(paths.skills.get(skill) ?? []).map((steps) => (
-                      <PathChain
-                        key={steps.map((step) => step.id).join(">")}
-                        steps={steps}
-                      />
-                    ))}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : (
-            <section className="panel">
-              <h2>Skill evidence</h2>
-              <p className={styles.sectionNote}>
-                No skill evidence was demonstrated by this collection. Missing
-                evidence is labelled unknown; it is never filled in.
-              </p>
-            </section>
-          )}
-
-          <Brief
-            key={`${analysisId}:${briefState}`}
-            analysisId={analysisId}
-            preparing={briefPreparing}
+          <Scoreboard
+            disposition={report.disposition}
+            skills={demonstrated.map(([, info]) => ({
+              level: info.level,
+              independent_count: info.independent_count,
+            }))}
+            findings={report.findings}
+            sources={sources.map(sourceName)}
+            records={records}
+            independentUnits={independentUnits}
           />
 
-          <section>
+          <div className={styles.tabBar} role="tablist" aria-label="Analysis views">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "overview"}
+              className={`${styles.tabBtn} ${activeTab === "overview" ? styles.tabActive : ""}`}
+              onClick={() => setActiveTab("overview")}
+            >
+              Executive overview
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "proof"}
+              className={`${styles.tabBtn} ${activeTab === "proof" ? styles.tabActive : ""}`}
+              onClick={() => setActiveTab("proof")}
+            >
+              Skills &amp; proof trails ({demonstrated.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "records"}
+              className={`${styles.tabBtn} ${activeTab === "records" ? styles.tabActive : ""}`}
+              onClick={() => setActiveTab("records")}
+            >
+              Raw records &amp; checks ({records})
+            </button>
+            <span className={styles.tabMeta}>
+              {time(detail.data.created)} · rev {detail.data.revision}
+            </span>
+          </div>
+
+          {activeTab === "overview" ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+              <ForensicFlags findings={report.findings} events={events} />
+
+              <Brief
+                key={`${analysisId}:${briefState}`}
+                analysisId={analysisId}
+                preparing={briefPreparing}
+              />
+
+              <EvidenceVisuals
+                events={events}
+                units={report.units}
+                skills={demonstrated.map(([skill, info]) => ({
+                  name: skillLabel(skill),
+                  level: info.level,
+                  independent_count: info.independent_count,
+                }))}
+                independentUnits={independentUnits}
+              />
+            </div>
+          ) : null}
+
+          {activeTab === "proof" ? (
+            <>
+              {demonstrated.length > 0 ? (
+                <section aria-label="Verified skills">
+                  <header className={styles.evHead}>
+                    <div>
+                      <h2>Verified skills &amp; proof trails</h2>
+                      <p>
+                        Demonstrated skills with their depth, independent
+                        confirmation and the underlying proof chains.
+                      </p>
+                    </div>
+                  </header>
+                  <ul className={styles.skillGrid}>
+                    {demonstrated.map(([skill, info]) => {
+                      const trail = paths.skills.get(skill) ?? [];
+                      return (
+                        <li key={skill} className={styles.skillTile}>
+                          <div className={styles.skillTop}>
+                            <span className={styles.skillName}>
+                              {skillLabel(skill)}
+                            </span>
+                            <span className={`${styles.verdict} ${styles.blue}`}>
+                              Level {info.level} / 4
+                            </span>
+                            <Meter level={info.level} />
+                          </div>
+                          <p className={styles.skillUnits}>
+                            {info.independent_count} independent work unit
+                            {info.independent_count === 1 ? "" : "s"}
+                          </p>
+                          <p className={styles.claimReason}>{info.reason}</p>
+                          {trail.length > 0 ? (
+                            <details className={styles.fold}>
+                              <summary className={styles.foldSummary}>
+                                Inspect proof trail ({trail.length})
+                              </summary>
+                              {trail.map((steps) => (
+                                <PathChain
+                                  key={steps.map((step) => step.id).join(">")}
+                                  steps={steps}
+                                />
+                              ))}
+                            </details>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              ) : (
+                <section className="panel">
+                  <h2>Verified skills</h2>
+                  <p className={styles.sectionNote}>
+                    No skill evidence was demonstrated by this collection. Missing
+                    evidence is labelled unknown; it is never filled in.
+                  </p>
+                </section>
+              )}
+
+              {report.claims.length > 0 ? (
+                <section aria-label="Claims">
+                  <header className={styles.evHead}>
+                    <div>
+                      <h2>Claims</h2>
+                      <p>
+                        Each claim is shown as supported, contradicted, conflicting
+                        or insufficient. A missing source never refutes a claim.
+                      </p>
+                    </div>
+                  </header>
+                  <ul className={styles.claimList}>
+                    {report.claims.map((claim, index) => {
+                      const trail = paths.claims.get(index) ?? [];
+                      return (
+                        <li
+                          key={`${claim.predicate}-${index}`}
+                          className={styles.claimCard}
+                        >
+                          <div className={styles.claimHead}>
+                            <span className={styles.claimName}>
+                              {PREDICATE_LABELS[claim.predicate] ??
+                                label(claim.predicate)}
+                            </span>
+                            <span
+                              className={`${styles.verdict} ${styles[verdictTone(claim.label)]}`}
+                            >
+                              {label(claim.label)}
+                            </span>
+                            {claim.review_required ? (
+                              <span className={styles.ledgerTag}>
+                                review needed
+                              </span>
+                            ) : null}
+                          </div>
+                          <p className={styles.claimReason}>{claim.reason}</p>
+                          {claim.evidence_ids.length > 0 ? (
+                            trail.length > 0 ? (
+                              <details className={styles.fold}>
+                                <summary className={styles.foldSummary}>
+                                  Proof trail
+                                </summary>
+                                {trail.map((steps) => (
+                                  <PathChain
+                                    key={steps.map((step) => step.id).join(">")}
+                                    steps={steps}
+                                  />
+                                ))}
+                              </details>
+                            ) : null
+                          ) : (
+                            <p className={styles.pathEmpty}>
+                              No collected record matched this claim.
+                            </p>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              ) : null}
+            </>
+          ) : null}
+
+          {activeTab === "records" ? (
+            <>
+              {report.gaps.length > 0 ? (
+                <section aria-label="Gaps">
+                  <header className={styles.evHead}>
+                    <div>
+                      <h2>Gaps</h2>
+                      <p>What the sources could not provide for this collection.</p>
+                    </div>
+                  </header>
+                  <ul className={styles.gapList}>
+                    {report.gaps.map((gap, index) => (
+                      <li key={`${gap.code}-${index}`} className={styles.gapItem}>
+                        <span className={styles.gapCode}>{gapLabel(gap.code)}</span>{" "}
+                        — {gap.reason}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
+
+              <section aria-label="Relevance suggestions">
             <header className={styles.evHead}>
               <div>
                 <h2>Relevance suggestions</h2>
@@ -1561,46 +1723,53 @@ function DetailView({
                   The relevance check is in progress.
                 </p>
               ) : relevanceReady ? (
-                <div className={styles.suggestResult} role="status">
-                  <p className={styles.sectionNote}>
+                <>
+                  <p className={styles.sectionNote} role="status">
                     {relevance === "partial"
                       ? "The relevance check finished with some observations left unresolved."
                       : "The relevance check is complete."}
                   </p>
-                  <ul className={styles.skillList}>
-                    {relevanceSkills.map((entry) => {
-                      const row = relevanceCounts[entry] ?? {};
-                      return (
-                        <li key={entry} className={styles.skillCard}>
-                          <div className={styles.skillTop}>
-                            <span className={styles.skillName}>
-                              {skillLabel(entry)}
-                            </span>
-                          </div>
-                          <div className={styles.suggestCounts}>
-                            <span
-                              className={`${styles.verdict} ${styles.green}`}
-                            >
-                              {row.related ?? 0} related
-                            </span>
-                            <span className={`${styles.verdict} ${styles.red}`}>
-                              {row.unrelated ?? 0} unrelated
-                            </span>
-                            <span
-                              className={`${styles.verdict} ${styles.blue}`}
-                            >
-                              {row.unknown ?? 0} unknown
-                            </span>
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                  <p className={styles.sectionNote}>
-                    Suggestions are informational only. They never change
-                    claims, skill levels, scores or verdicts.
-                  </p>
-                </div>
+                  <details className={styles.fold}>
+                    <summary className={styles.foldSummary}>
+                      Inspect relevance counts ({relevanceSkills.length})
+                    </summary>
+                    <ul className={styles.skillList}>
+                      {relevanceSkills.map((entry) => {
+                        const row = relevanceCounts[entry] ?? {};
+                        return (
+                          <li key={entry} className={styles.skillCard}>
+                            <div className={styles.skillTop}>
+                              <span className={styles.skillName}>
+                                {skillLabel(entry)}
+                              </span>
+                            </div>
+                            <div className={styles.suggestCounts}>
+                              <span
+                                className={`${styles.verdict} ${styles.green}`}
+                              >
+                                {row.related ?? 0} related
+                              </span>
+                              <span
+                                className={`${styles.verdict} ${styles.red}`}
+                              >
+                                {row.unrelated ?? 0} unrelated
+                              </span>
+                              <span
+                                className={`${styles.verdict} ${styles.blue}`}
+                              >
+                                {row.unknown ?? 0} unknown
+                              </span>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <p className={styles.sectionNote}>
+                      Suggestions are informational only. They never change
+                      claims, skill levels, scores or verdicts.
+                    </p>
+                  </details>
+                </>
               ) : relevance === "unresolved" ? (
                 <div className={styles.suggestResult} role="status">
                   <p className={styles.warnNote}>
@@ -1650,64 +1819,7 @@ function DetailView({
             </div>
           </section>
 
-          {report.findings.length > 0 ? (
-            <section>
-              <header className={styles.evHead}>
-                <div>
-                  <h2>Findings</h2>
-                  <p>
-                    Conflicts and inconsistencies, kept separate from skills.
-                  </p>
-                </div>
-              </header>
-              <ul className={styles.claimList}>
-                {report.findings.map((finding, index) => (
-                  <li
-                    key={`${finding.code}-${index}`}
-                    className={styles.claimCard}
-                  >
-                    <div className={styles.claimHead}>
-                      <span className={styles.claimName}>
-                        {label(finding.code)}
-                      </span>
-                      <span
-                        className={`${styles.verdict} ${styles[severityTone(finding.severity)]}`}
-                      >
-                        {label(finding.severity)}
-                      </span>
-                    </div>
-                    <p className={styles.claimReason}>{finding.reason}</p>
-                    {finding.alternative ? (
-                      <p className={styles.claimNote}>
-                        Alternative reading: {finding.alternative}
-                      </p>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-
-          {report.gaps.length > 0 ? (
-            <section>
-              <header className={styles.evHead}>
-                <div>
-                  <h2>Gaps</h2>
-                  <p>What the sources could not provide for this collection.</p>
-                </div>
-              </header>
-              <ul className={styles.gapList}>
-                {report.gaps.map((gap, index) => (
-                  <li key={`${gap.code}-${index}`} className={styles.gapItem}>
-                    <span className={styles.gapCode}>{gapLabel(gap.code)}</span>{" "}
-                    — {gap.reason}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-
-          <section>
+          <section aria-label="Collected records">
             <header className={styles.evHead}>
               <div>
                 <h2>Collected records</h2>
@@ -1717,8 +1829,26 @@ function DetailView({
                 </p>
               </div>
             </header>
-            <Ledger events={detail.data.events} />
+            <details className={styles.fold}>
+              <summary className={styles.foldSummary}>
+                Inspect raw collected records ({events.length})
+              </summary>
+              <Ledger events={visibleEvents} />
+              {events.length > RECORD_PREVIEW && !showAllRecords ? (
+                <p className={styles.recordsNote}>
+                  Showing the first {RECORD_PREVIEW} of {events.length} records.
+                  <button
+                    className="button secondary"
+                    onClick={() => setShowAllRecords(true)}
+                  >
+                    Show all {events.length} records
+                  </button>
+                </p>
+              ) : null}
+            </details>
           </section>
+            </>
+          ) : null}
         </>
       )}
     </div>

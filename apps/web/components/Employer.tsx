@@ -43,7 +43,7 @@ function Shell({user, children}: {user: User; children: React.ReactNode}) {
       </a>
       <aside className="workSide">
         <Brand />
-        <nav className="workNav" aria-label="Hiring workspace">
+        <nav className="workNav" aria-label="Hiring console">
           <Link href="/work/roles" aria-current="page">
             <BriefcaseBusiness aria-hidden="true" />
             Roles
@@ -92,11 +92,12 @@ function Roles({user}: {user: User}) {
       <div className="workspace">
         <header className="sectionHead">
           <div>
-            <p className="eyebrow">Hiring workspace</p>
+            <p className="eyebrow">Hiring console</p>
             <h1 className="pageTitle">Roles</h1>
             <p className="lede">
-              Publish a fixed skill rubric, then invite a candidate with a
-              one-time link. Every role keeps its own published version.
+              Define a fixed skill rubric for each role, then invite candidates
+              with a one-time link. Every role keeps its own published version,
+              so a rubric change never rewrites an earlier decision.
             </p>
           </div>
           <Link className="button" href="/work/roles/new">
@@ -118,7 +119,8 @@ function Roles({user}: {user: User}) {
           <div className="panel empty">
             <h2>No roles yet</h2>
             <p className="lede">
-              Create a role from a job description to start an invitation.
+              Create a role from a job description to start evaluating blind
+              candidates against a published rubric.
             </p>
             <Link className="button" href="/work/roles/new">
               <Plus aria-hidden="true" />
@@ -256,7 +258,7 @@ function RoleDetail({id, user}: {id: string; user: User}) {
         ) : (
           <>
             <section className="panel">
-              <p className="eyebrow">Role version {role.version}</p>
+              <p className="eyebrow">Hiring console · role version {role.version}</p>
               <h1 className="pageTitle">{role.title}</h1>
               <p className="lede">
                 Published {date(role.created)} · cutoff{' '}
@@ -307,14 +309,16 @@ function RoleDetail({id, user}: {id: string; user: User}) {
             <section>
               <header className="sectionHead">
                 <div>
-                  <p className="eyebrow">Blind roster</p>
+                  <p className="eyebrow">Blind candidate pipeline</p>
                   <h2 className="pageTitle" style={{fontSize: 24, lineHeight: '30px'}}>
                     <Users aria-hidden="true" style={{verticalAlign: '-4px', marginRight: 8}} />
-                    Applications
+                    Candidates
                   </h2>
                   <p className="lede">
-                    Only shared evidence appears here. Names and identity stay
-                    hidden until a candidate chooses to disclose them.
+                    Evaluate blind candidates by verified engineering depth
+                    instead of résumés or college names. Only shared evidence
+                    appears here; identity stays hidden until a candidate
+                    chooses to disclose it.
                   </p>
                 </div>
               </header>
@@ -330,8 +334,8 @@ function RoleDetail({id, user}: {id: string; user: User}) {
                 <Loading />
               ) : roster.data.length === 0 ? (
                 <p className="emptyNote">
-                  No applications yet. Candidates appear after they accept an
-                  invitation and share a card with this role.
+                  No candidates yet. A candidate appears here after they accept
+                  an invitation and share a card with this role.
                 </p>
               ) : (
                 <>
@@ -345,13 +349,13 @@ function RoleDetail({id, user}: {id: string; user: User}) {
                   ) : null}
                   {visibleRoster && visibleRoster.length === 0 ? (
                     <p className="emptyNote">
-                      No disclosed applications match the assistant filter.
-                      Clear the filter to see the full roster.
+                      No disclosed candidates match the assistant filter. Clear
+                      the filter to see the full pipeline.
                     </p>
                   ) : (
                     <ul className="roster">
                       {(visibleRoster ?? roster.data).map((entry) => (
-                        <li key={entry.alias} className="rosterRow">
+                        <li key={entry.alias} className="rosterRow clickable">
                           <Link
                             href={`/work/roles/${id}/applications/${entry.alias}`}
                             className={styles.rosterLink}

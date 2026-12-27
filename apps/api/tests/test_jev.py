@@ -1,7 +1,8 @@
-"""Strict request and response tests for the opt-in Jev Decision API adapter.
+"""Strict request and response tests for the Jev Decision API adapter.
 
-The transport is faked; no network request is made. Every off-contract request
-or response must stay disabled or unresolved so a caller can never persist a
+The transport is faked; no network request is made. JevClient uses the fixed
+OpenRouter alpha decisions endpoint and model. Every off-contract request or
+response must stay disabled or unresolved so a caller can never persist a
 synthesized decision or importance.
 """
 
@@ -11,6 +12,7 @@ import json
 import re
 
 import httpx
+import pytest
 
 from app.inference import DECISION_SYSTEM, DECISIONS
 from app.inference.jev import (
@@ -66,17 +68,63 @@ def test_decide_maps_choice_and_sends_only_contract_fields():
     assert result.decision == "related"
     assert result.http_status == 200
     assert captured["url"] == ENDPOINT
+    assert ENDPOINT == "https://openrouter.ai/api/alpha/decisions"
     assert captured["authorization"] == "Bearer test-key"
     assert re.fullmatch(r"[A-Za-z0-9_-]{8,64}", captured["idempotency"])
     body = captured["body"]
     assert set(body) == {"model", "state", "questions"}
     assert body["model"] == MODEL
+    assert MODEL == "typesafe/jev-1.13"
     assert body["state"] == {"skill": "sql", "signal": "check", "outcome": "passed"}
     question = body["questions"][DECISION_QUESTION]
     assert set(body["questions"]) == {DECISION_QUESTION}
     assert question["type"] == "choice"
     assert question["instructions"] == DECISION_SYSTEM
     assert set(question["criteria"]) == set(DECISIONS)
+
+
+def test_jev_accepts_the_dated_alpha_model_and_rejects_other_models():
+    date_model = _answer(
+        DECISION_QUESTION, "related", DECISIONS, model=MODEL + "-20260917"
+    )
+
+    async def dated():
+        async with _client(lambda _: httpx.Response(200, json=date_model)) as client:
+            return await client.decide("sql", "check", "passed")
+
+    result = asyncio.run(dated())
+    assert result.state == "ok"
+    assert result.decision == "related"
+
+    other = _answer(DECISION_QUESTION, "related", DECISIONS, model="other/model")
+
+    async def rejected():
+        async with _client(lambda _: httpx.Response(200, json=other)) as client:
+            return await client.decide("sql", "check", "passed")
+
+    assert asyncio.run(rejected()).state == "unresolved"
+
+
+def test_jev_default_transport_is_ipv4_and_custom_transport_is_preserved():
+    async def default_transport():
+        async with JevClient(api_key="test-key") as client:
+            transport = client._client._transport
+            assert isinstance(transport, httpx.AsyncHTTPTransport)
+            return transport._pool._local_address
+
+    assert asyncio.run(default_transport()) == "0.0.0.0"
+
+    custom = httpx.MockTransport(
+        lambda _: httpx.Response(
+            200, json=_answer(DECISION_QUESTION, "related", DECISIONS)
+        )
+    )
+
+    async def custom_transport():
+        async with JevClient(api_key="test-key", transport=custom) as client:
+            assert client._client._transport is custom
+
+    asyncio.run(custom_transport())
 
 
 def test_decide_rejects_unknown_vocabulary_before_calling():
@@ -160,6 +208,9 @@ def test_decide_rejects_off_contract_payloads():
         variant(lambda p: answer(p)["probabilities"].update(maybe=0.0)),
         variant(lambda p: answer(p)["probabilities"].pop("unknown")),
         variant(lambda p: answer(p).update(confidence=1.5)),
+        variant(lambda p: answer(p).update(confidence=True)),
+        variant(lambda p: answer(p)["probabilities"].update(related=True)),
+        variant(lambda p: answer(p).update(probabilities=[])),
         variant(lambda p: p["answers"].update(second=copy.deepcopy(answer(p)))),
         json.dumps(base)[:-1] + ',"meta":{}}',
         '{"code":0,' + json.dumps(base)[1:],
@@ -292,6 +343,30 @@ def test_priorities_rejects_out_of_contract_importance():
     assert asyncio.run(scenario()).state == "unresolved"
 
 
+def test_priorities_rejects_multi_question_or_malformed_alpha_payloads():
+    items = parse_jd("SQL and caching are required.")["items"]
+    base = _answer(PRIORITY_QUESTION, "core", IMPORTANCES)
+    malformed = [
+        {**copy.deepcopy(base), "answers": {PRIORITY_QUESTION: base["answers"][PRIORITY_QUESTION], "extra": base["answers"][PRIORITY_QUESTION]}},
+        {**copy.deepcopy(base), "answers": {}},
+        {**copy.deepcopy(base), "answers": []},
+        {**copy.deepcopy(base), "model": "other"},
+        {**copy.deepcopy(base), "answers": {PRIORITY_QUESTION: {**base["answers"][PRIORITY_QUESTION], "choice": "critical"}}},
+    ]
+    for payload in malformed:
+
+        def handler(_, payload=payload):
+            return httpx.Response(200, json=payload)
+
+        async def scenario():
+            async with _client(handler) as client:
+                return await client.priorities(items)
+
+        result = asyncio.run(scenario())
+        assert result.state == "unresolved"
+        assert result.priorities is None
+
+
 def test_priorities_disabled_and_empty():
     calls = []
 
@@ -315,6 +390,26 @@ def test_priorities_disabled_and_empty():
     assert result.priorities == []
     assert result.importances == []
     assert calls == []
+
+
+def test_priorities_rejects_response_failing_priority_validation(monkeypatch):
+    items = parse_jd("SQL and caching are required.")["items"]
+
+    def handler(_):
+        return httpx.Response(200, json=_answer(PRIORITY_QUESTION, "core", IMPORTANCES))
+
+    from app.scoring.taxonomy import ScoringError
+
+    def reject(*_):
+        raise ScoringError("invalid_response", "off contract")
+
+    monkeypatch.setattr("app.inference.jev.validate_priority_response", reject)
+
+    async def scenario():
+        async with _client(handler) as client:
+            return await client.priorities(items)
+
+    assert asyncio.run(scenario()).state == "unresolved"
 
 
 def test_relevance_graph_deduplicates_and_preserves_only_valid_decisions():
@@ -344,8 +439,6 @@ def test_relevance_graph_deduplicates_and_preserves_only_valid_decisions():
 
 
 def test_relevance_graph_stops_at_revocation_between_groups():
-    import pytest
-
     from app.inference.client import SKILLS
     from app.inference.relevance import DecisionRun, resolve
 

@@ -383,7 +383,11 @@ class forge_client:
             follow_redirects=False,
             timeout=httpx.Timeout(30.0, connect=10.0),
             limits=httpx.Limits(max_connections=10, max_keepalive_connections=5),
-            transport=transport,
+            # Pin IPv4 (hosts with broken IPv6 routes stall ~30s on DNS
+            # fallback) unless a caller supplied its own transport.
+            transport=transport
+            if transport is not None
+            else httpx.AsyncHTTPTransport(local_address="0.0.0.0"),
         )
         self.source = source
 

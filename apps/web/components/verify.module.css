@@ -1,11 +1,17 @@
+/* Public verification sheet
+   Executive-ready HR card: header band, integrity banner, skill proof cards,
+   bilingual switch and a proves / does-not-prove callout. */
+
 .credential {
-  background: #fffdf7;
+  position: relative;
+  overflow: hidden;
+  background: var(--white);
   color: var(--ink);
   border: 1px solid var(--hairline);
-  border-radius: 12px;
-  overflow: hidden;
-  box-shadow: 0 20px 55px #15375212;
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-raised);
 }
+
 .masthead,
 .wordmarkRow,
 .statusRow,
@@ -17,20 +23,36 @@
   gap: 12px;
   flex-wrap: wrap;
 }
+
 .masthead,
 .proofHead,
 .meta {
   justify-content: space-between;
 }
-.masthead,
-.statusRow,
+
+.masthead {
+  padding: 16px 28px;
+  border-bottom: 1px solid var(--hairline);
+  background: linear-gradient(180deg, var(--white), var(--paper));
+}
+
+.statusRow {
+  padding: 18px 28px 0;
+}
+
 .grid {
-  padding: 22px 32px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 208px;
+  gap: 32px;
+  padding: 20px 28px 28px;
 }
+
 .wordmark {
-  font-size: 21px;
+  font-size: 17px;
   font-weight: 650;
+  letter-spacing: -0.01em;
 }
+
 .refRow,
 .side,
 .actions,
@@ -38,13 +60,19 @@
   display: grid;
   gap: 8px;
 }
+
 .refRow {
-  gap: 0;
+  grid-auto-flow: column;
+  align-items: baseline;
+  gap: 8px;
 }
+
 .refValue,
 .qrRef {
   font-family: var(--mono);
+  font-size: 13px;
 }
+
 .refLabel,
 .metaLabel,
 .proofSources,
@@ -56,148 +84,411 @@
 .fieldsLine {
   color: var(--ink-soft);
   font-size: 13px;
+  overflow-wrap: anywhere;
 }
+
+.refLabel,
+.metaLabel {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.band {
+  height: 4px;
+  background: linear-gradient(90deg, var(--blue) 0%, var(--blue-deep) 55%, var(--accent) 100%);
+}
+
+/* Language switch */
+
 .langSwitch {
   gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: var(--white);
 }
+
 .langOn,
 .langOff {
   font: inherit;
+  font-size: 13px;
+  font-weight: 600;
   border: 0;
-  border-radius: 6px;
-  padding: 10px 14px;
-  min-height: 44px;
+  border-radius: 999px;
+  padding: 8px 14px;
+  min-height: 40px;
   cursor: pointer;
-  color: var(--ink);
-  background: var(--wash);
+  color: var(--ink-soft);
+  background: transparent;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
 }
+
+.langOff:hover {
+  background: var(--wash);
+  color: var(--ink);
+}
+
 .langOn {
   background: var(--blue);
-  color: white;
+  color: var(--white);
 }
-.band {
-  height: clamp(88px, 11vw, 156px);
-  background: url('/himalaya.png') center 55% / cover;
+
+.langOn:hover {
+  background: var(--blue-deep);
 }
-.grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 200px;
-  gap: 32px;
-  padding-top: 0;
+
+/* Integrity banner */
+
+.integrity {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 18px 28px 0;
+  padding: 14px 16px;
+  border: 1px solid rgba(31, 106, 75, 0.28);
+  border-radius: var(--radius-card);
+  background: rgba(31, 106, 75, 0.06);
+  color: var(--green);
 }
+
+.integrity.unconfirmed {
+  border-color: rgba(138, 90, 18, 0.3);
+  background: rgba(138, 90, 18, 0.07);
+  color: var(--amber);
+}
+
+.integrityIcon {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.integrityTitle {
+  margin: 0;
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.integrityBody {
+  margin: 2px 0 0;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 19px;
+  overflow-wrap: anywhere;
+}
+
+/* Main column */
+
 .main {
   min-width: 0;
 }
+
+.kicker {
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--blue);
+}
+
 .title {
-  font: normal clamp(36px, 5vw, 64px)/1.2 var(--serif);
-  margin: 0 0 20px;
+  font: normal clamp(30px, 4vw, 44px)/1.15 var(--serif);
+  letter-spacing: -0.01em;
+  margin: 0 0 18px;
 }
+
 .sectionTitle {
-  font-size: 18px;
   margin: 26px 0 12px;
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
-.metaValue,
-.qrRef {
+
+.meta {
+  align-items: flex-start;
+  gap: 16px 24px;
+  padding: 14px 16px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  background: var(--tint);
+}
+
+.metaValue {
   display: block;
+  margin-top: 2px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
+
+/* Skill proof cards */
+
 .proofList {
+  display: grid;
+  gap: 10px;
   list-style: none;
+  margin: 0;
   padding: 0;
 }
+
 .proofRow {
-  border-top: 1px solid var(--line);
-  padding: 14px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  background: var(--white);
+  box-shadow: var(--shadow-card);
   break-inside: avoid;
 }
+
 .proofSkill {
+  font-size: 15px;
   font-weight: 600;
 }
-.proofBasis,
+
+.proofBasis {
+  margin: 6px 0 0;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
 .proofSources {
-  margin: 5px 0;
+  margin: 6px 0 0;
 }
+
+/* Proves / does not prove */
+
+.callout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 24px 0 0;
+}
+
+.calloutCol {
+  padding: 14px 16px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  background: var(--tint);
+}
+
+.calloutCol.proves {
+  border-color: rgba(31, 106, 75, 0.25);
+  background: rgba(31, 106, 75, 0.045);
+}
+
+.calloutCol.limits {
+  border-color: rgba(172, 64, 39, 0.22);
+  background: rgba(172, 64, 39, 0.04);
+}
+
+.calloutTitle {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.calloutCol.proves .calloutTitle {
+  color: var(--green);
+}
+
+.calloutCol.limits .calloutTitle {
+  color: var(--accent);
+}
+
+.calloutList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 19px;
+  overflow-wrap: anywhere;
+}
+
+.calloutList li::marker {
+  color: currentColor;
+}
+
 .limitsList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
   padding-left: 20px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 19px;
+  overflow-wrap: anywhere;
 }
+
+/* Side column */
+
 .side {
   align-content: start;
   gap: 20px;
 }
+
 .qrBlock {
+  justify-items: center;
   text-align: center;
+  padding: 14px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  background: var(--tint);
 }
+
 .qrBox {
   background: white;
   padding: 8px;
-  justify-self: center;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
 }
+
+.qrCaption {
+  margin: 0;
+}
+
+.checkedLine {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+}
+
+.checkedLine svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.footNote {
+  margin: 22px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--hairline);
+  line-height: 19px;
+}
+
+.printNote {
+  margin: 8px 0 0;
+  line-height: 19px;
+}
+
 .controls {
   margin-bottom: 18px;
 }
+
 .credential + .controls {
   margin-top: 20px;
 }
+
 .controls input {
   max-width: 100%;
 }
+
 @media (max-width: 700px) {
   .grid {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-  .masthead,
-  .statusRow,
-  .grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
     padding: 16px;
   }
-  .statusRow {
-    padding-bottom: 0;
+
+  .masthead {
+    padding: 14px 16px;
   }
+
+  .statusRow {
+    padding: 16px 16px 0;
+  }
+
+  .integrity {
+    margin: 16px 16px 0;
+  }
+
   .meta {
     justify-content: flex-start;
   }
+
+  .callout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .side {
-    border-top: 1px solid var(--line);
+    border-top: 1px solid var(--hairline);
     padding-top: 16px;
   }
+
   .title {
-    font-size: 36px;
+    font-size: 30px;
+  }
+
+  .langOn,
+  .langOff {
+    padding: 8px 12px;
   }
 }
+
 @media print {
   .controls,
   .actions,
   .langSwitch {
     display: none !important;
   }
+
   .credential {
     border: none;
     box-shadow: none;
     font-size: 10pt;
     line-height: 1.3;
   }
+
+  .band {
+    height: 3px;
+    print-color-adjust: exact;
+  }
+
   .grid {
     display: grid;
     grid-template-columns: 1fr 145px;
+    gap: 16px;
     padding: 8px;
   }
-  .band {
-    height: 60px;
-    print-color-adjust: exact;
-  }
-  .title {
-    font-size: 30pt;
-  }
+
   .masthead,
   .statusRow,
-  .proofRow {
+  .integrity {
     padding: 8px;
+    margin-left: 0;
+    margin-right: 0;
   }
+
+  .title {
+    font-size: 26pt;
+  }
+
+  .proofRow {
+    box-shadow: none;
+    break-inside: avoid;
+  }
+
   .sectionTitle {
     margin: 14px 0 6px;
   }
+
   .side,
-  .limitsList {
+  .limitsList,
+  .callout {
     break-inside: avoid;
   }
 }

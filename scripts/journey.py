@@ -120,7 +120,68 @@ def share(page, employer=False):
     return response.value.json()
 
 
+def evaluation_profiles(report):
+    """Total held-out profiles in a report, tolerating a renamed field."""
+    dataset = report.get("dataset") or {}
+    for source in (dataset, report):
+        for key in ("profile_count", "total_profiles", "profiles", "submitted"):
+            value = source.get(key)
+            if isinstance(value, int):
+                return value
+    holdout = report.get("holdout") or {}
+    submitted = (holdout.get("metrics") or {}).get("submitted")
+    return submitted if isinstance(submitted, int) else 0
+
+
+def note_bodies(page, path, attempts=12):
+    """Read the private note list, allowing a just-written note to commit."""
+    bodies = []
+    for _ in range(attempts):
+        response = get(page, path)
+        assert response.status == 200, response.status
+        bodies = [note.get("body") for note in response.json()]
+        if any(body for body in bodies):
+            return bodies
+        page.wait_for_timeout(500)
+    return bodies
+
+
+def check_evaluation(browser):
+    """The public benchmark report must be measurable, not a placeholder."""
+    page = browser.new_page()
+    page.set_default_timeout(12000)
+    response = get(page, "/public/evaluation")
+    assert response.status == 200, response.status
+    payload = response.json()
+    report = payload["report"] if isinstance(payload.get("report"), dict) else payload
+    profiles = evaluation_profiles(report)
+    assert profiles >= 30, report
+    holdout = report.get("holdout") or {}
+    coverage = (holdout.get("metrics") or {}).get("decision_coverage") or {}
+    assert isinstance(coverage.get("numerator"), int), holdout
+    assert coverage.get("denominator", 0) >= 30, coverage
+    matrix = holdout.get("confusion_matrix") or {}
+    counted = sum(
+        count
+        for row in matrix.values()
+        for count in (row or {}).values()
+        if isinstance(count, int)
+    )
+    assert counted == profiles, (counted, profiles)
+    baseline = report.get("baseline_comparison") or {}
+    assert baseline.get("metrics"), baseline
+    page.goto(origin + "/evaluation")
+    expect(page.get_by_text("Decision coverage", exact=True).first).to_be_visible(
+        timeout=20000
+    )
+    expect(page.get_by_text("Confusion matrix", exact=True).first).to_be_visible()
+    expect(page.get_by_text("Baseline comparison", exact=True).first).to_be_visible()
+    mobile(page)
+    print("Public evaluation report and page passed", profiles, "held-out profiles")
+
+
 def journey(browser):
+    check_evaluation(browser)
     manager = login(browser, "manager")
     manager.locator('a[href="/work/roles/new"]').first.click()
     manager.locator("#re-title").fill(title)
@@ -207,6 +268,8 @@ def journey(browser):
         assert envelope["state"] == "ready", envelope["state"]
         assert envelope["brief"]["citations"], envelope["brief"]
         assert envelope["brief"]["shared"] is False
+        assert envelope["brief"].get("narrative_en", "").strip(), envelope["brief"]
+        assert envelope["brief"].get("narrative_hi", "").strip(), envelope["brief"]
         relevance_text = (
             "finished with some observations left unresolved"
             if activity["relevance"] == "partial"
@@ -281,6 +344,8 @@ def journey(browser):
     manager.get_by_label("Add a note").fill("Internal-only observation")
     click(manager, "Add note")
     expect(manager.get_by_text("Internal-only observation", exact=True)).to_be_visible()
+    bodies = note_bodies(manager, app + "/notes")
+    assert any("Internal-only observation" in (body or "") for body in bodies), bodies
     assert get(other, app + "/notes").status == 404
     manager.get_by_label("Message to the candidate").fill("Good recovery evidence")
     click(manager, "Preview feedback")

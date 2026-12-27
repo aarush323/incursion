@@ -1,23 +1,29 @@
 /* Fieldmark foundations
-   Paper #FAF8F2 · white surfaces · ink #122733 · deep blue #124D70
-   hairlines #D9DEDA · burnt orange #AC4027
+   Paper #FAF8F2 · white surfaces · deep ink #0F1F2E · slate blue #124D70
+   hairlines #E2E6E3 · burnt orange #AC4027
    Green, amber and red are reserved for state and always carry text. */
 
 :root {
   --paper: #faf8f2;
   --white: #ffffff;
-  --ink: #122733;
+  --ink: #0f1f2e;
+  --ink-soft: #465862;
   --blue: #124d70;
   --blue-deep: #0e3f5c;
-  --hairline: #d9deda;
-  --line: #c9d2cc;
+  --hairline: #e2e6e3;
+  --line: #848f89;
   --accent: #ac4027;
-  --ink-soft: #4b5c66;
   --green: #1f6a4b;
   --amber: #8a5a12;
   --red: #a22e1f;
-  --wash: rgba(18, 39, 51, 0.045);
-  --radius: 6px;
+  --wash: rgba(15, 31, 46, 0.04);
+  --tint: rgba(15, 31, 46, 0.025);
+  --radius: 8px;
+  --radius-card: 12px;
+  --shadow-card: 0 1px 2px rgba(15, 31, 46, 0.04), 0 4px 16px rgba(15, 31, 46, 0.03);
+  --shadow-raised: 0 2px 4px rgba(15, 31, 46, 0.05), 0 12px 32px rgba(15, 31, 46, 0.07);
+  --shadow-dialog: 0 24px 64px rgba(15, 31, 46, 0.22), 0 2px 6px rgba(15, 31, 46, 0.08);
+  --ring: 0 0 0 3px rgba(18, 77, 112, 0.2);
   --sans:
     'Geist Variable', 'Noto Sans Devanagari Variable', ui-sans-serif, system-ui,
     -apple-system, 'Segoe UI', sans-serif;
@@ -78,7 +84,7 @@ a:hover {
 :focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
-  border-radius: 2px;
+  border-radius: 3px;
 }
 
 .srOnly {
@@ -190,7 +196,8 @@ a:hover {
 /* Controls */
 
 .primary,
-.secondary {
+.secondary,
+.button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -201,45 +208,78 @@ a:hover {
   border-radius: var(--radius);
   font: inherit;
   font-weight: 500;
+  letter-spacing: -0.005em;
+  text-align: center;
   text-decoration: none;
   cursor: pointer;
   transition:
-    background-color 120ms ease,
-    border-color 120ms ease,
-    color 120ms ease;
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    box-shadow 140ms ease,
+    transform 90ms ease;
 }
 
-.primary {
+.primary,
+.button {
   background: var(--blue);
   color: var(--white);
+  box-shadow: 0 1px 2px rgba(15, 31, 46, 0.16);
 }
 
-.primary:hover {
+.primary:hover,
+.button:hover {
   background: var(--blue-deep);
   color: var(--white);
+  box-shadow: 0 2px 6px rgba(15, 31, 46, 0.18);
 }
 
-.secondary {
+.secondary,
+.button.secondary {
   background: var(--white);
-  border-color: var(--hairline);
+  border-color: var(--line);
   color: var(--ink);
+  box-shadow: 0 1px 2px rgba(15, 31, 46, 0.06);
 }
 
-.secondary:hover {
-  border-color: var(--ink);
+.secondary:hover,
+.button.secondary:hover {
+  border-color: var(--ink-soft);
+  background: var(--white);
   color: var(--ink);
+  box-shadow: 0 2px 6px rgba(15, 31, 46, 0.08);
+}
+
+.primary:active,
+.secondary:active,
+.button:active {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+.primary:focus-visible,
+.secondary:focus-visible,
+.button:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+  box-shadow: var(--ring);
 }
 
 .primary:disabled,
-.secondary:disabled {
-  opacity: 0.62;
+.secondary:disabled,
+.button:disabled {
+  opacity: 0.55;
+  box-shadow: none;
   cursor: not-allowed;
+  transform: none;
 }
 
 .primary svg,
-.secondary svg {
-  width: 18px;
-  height: 18px;
+.secondary svg,
+.button svg {
+  flex: 0 0 auto;
+  width: 17px;
+  height: 17px;
 }
 
 .textLink {
@@ -274,9 +314,9 @@ a:hover {
   color: var(--ink-soft);
   cursor: pointer;
   transition:
-    color 120ms ease,
-    border-color 120ms ease,
-    background-color 120ms ease;
+    color 140ms ease,
+    border-color 140ms ease,
+    background-color 140ms ease;
 }
 
 .icon:hover {
@@ -293,11 +333,15 @@ a:hover {
 /* State */
 
 .notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
   margin: 8px 0 0;
-  padding: 10px 12px;
+  padding: 12px 14px;
+  border: 1px solid rgba(162, 46, 31, 0.28);
   border-left: 3px solid var(--red);
   border-radius: 0 var(--radius) var(--radius) 0;
-  background: rgba(162, 46, 31, 0.06);
+  background: rgba(162, 46, 31, 0.05);
   color: var(--red);
   font-size: 14px;
   line-height: 20px;
@@ -327,31 +371,40 @@ a:hover {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 2px 9px;
+  padding: 3px 10px;
   border: 1px solid currentColor;
   border-radius: 999px;
   font-size: 12px;
   line-height: 16px;
   font-weight: 600;
+  letter-spacing: 0.01em;
   white-space: nowrap;
 }
 
+.status svg {
+  flex: 0 0 auto;
+}
+
 .status.green {
+  border-color: rgba(31, 106, 75, 0.3);
   background: rgba(31, 106, 75, 0.08);
   color: var(--green);
 }
 
 .status.amber {
+  border-color: rgba(138, 90, 18, 0.3);
   background: rgba(138, 90, 18, 0.08);
   color: var(--amber);
 }
 
 .status.red {
+  border-color: rgba(162, 46, 31, 0.3);
   background: rgba(162, 46, 31, 0.07);
   color: var(--red);
 }
 
 .status.blue {
+  border-color: rgba(18, 77, 112, 0.28);
   background: rgba(18, 77, 112, 0.07);
   color: var(--blue);
 }
@@ -360,9 +413,15 @@ a:hover {
 
 .account {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   min-width: 0;
+}
+
+.account .notice {
+  flex: 1 1 100%;
+  margin: 0;
 }
 
 .avatar {
@@ -378,13 +437,30 @@ a:hover {
   font-weight: 600;
 }
 
+.accountText {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
 .account-name {
   min-width: 0;
   overflow: hidden;
   color: var(--ink);
   font-size: 14px;
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.accountRole {
+  color: var(--ink-soft);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .account .icon {
@@ -416,22 +492,52 @@ a:hover {
 /* Dialog */
 
 dialog {
+  width: min(560px, calc(100vw - 32px));
   max-width: min(560px, calc(100vw - 32px));
-  padding: 20px;
+  max-height: calc(100svh - 32px);
+  padding: 0;
   border: 1px solid var(--hairline);
-  border-radius: 8px;
+  border-radius: var(--radius-card);
   background: var(--white);
   color: var(--ink);
+  box-shadow: var(--shadow-dialog);
+  overflow: auto;
 }
 
 dialog::backdrop {
-  background: rgba(18, 39, 51, 0.35);
+  background: rgba(15, 31, 46, 0.42);
+  backdrop-filter: blur(3px);
 }
 
+.dialogHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--white);
+}
+
+.dialogHead h2,
 dialog h2 {
   margin: 0;
   font-size: 18px;
   line-height: 26px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.dialogBody {
+  padding: 20px;
+}
+
+.dialogBody > :first-child {
+  margin-top: 0;
+}
+
+.dialogBody > :last-child {
+  margin-bottom: 0;
 }
 
 /* Forms inside product surfaces. Zero-specificity so component styles win. */
@@ -457,6 +563,22 @@ dialog h2 {
   font: inherit;
   font-size: 15px;
   line-height: 22px;
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+:where(.start, .work)
+  :where(input:not([type='checkbox']):not([type='radio']), select, textarea):hover {
+  border-color: var(--ink-soft);
+}
+
+:where(.start, .work)
+  :where(input:not([type='checkbox']):not([type='radio']), select, textarea):focus-visible {
+  border-color: var(--blue);
+  outline: 2px solid var(--blue);
+  outline-offset: 0;
+  box-shadow: var(--ring);
 }
 
 :where(.start, .work) :where(textarea) {
@@ -509,6 +631,7 @@ dialog h2 {
 .start .secondary {
   border-color: #fff9eaa6;
   background: #07283e66;
+  box-shadow: none;
 }
 .start .secondary:hover {
   background: #07283e;
@@ -562,9 +685,11 @@ dialog h2 {
   color: #102c3e;
   padding: 15px 22px;
   font-weight: 650;
+  box-shadow: 0 1px 2px rgba(8, 35, 55, 0.3);
 }
 .heroActions .primary:hover {
   background: #fff3dc;
+  color: #102c3e;
 }
 .heroActions .textLink {
   text-shadow: 0 1px 4px #062237;
@@ -574,7 +699,7 @@ dialog h2 {
   padding: clamp(24px, 3vw, 42px);
   width: min(430px, 88vw);
   color: var(--ink);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
 }
 .intro .stack h1 {
   margin: 0;
@@ -643,8 +768,15 @@ dialog h2 {
 
   .primary,
   .secondary,
+  .button,
   .icon,
   .textLink {
     transition: none;
+  }
+
+  .primary:active,
+  .secondary:active,
+  .button:active {
+    transform: none;
   }
 }

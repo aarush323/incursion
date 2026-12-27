@@ -5,7 +5,7 @@ from uuid import UUID
 from typing import Literal
 from fastapi import APIRouter,HTTPException
 from pydantic import Field
-from sqlalchemy import select
+from sqlalchemy import delete,select
 from .config import ISSUER,cipher
 from .db import Application,Card,Role,Invitation,Event,Reveal,Scope,User,Analysis,DB,now,check,require,active
 from .identity import Actor,Body,allow,digest
@@ -155,8 +155,36 @@ async def mine(user:Actor,db:DB):
     rows=await db.execute(select(Application,Role,User).join(Role,Application.role_id==Role.id).join(User,User.id==Role.manager).where(Application.owner==user.id,Role.active).order_by(Application.created.desc()))
     return [{**role_data(role),"organization":manager.label,"application_id":app.id,"stage":app.stage,"search_allowed":app.search_allowed,"cohort_allowed":app.cohort_allowed} for app,role,manager in rows]
 
+def withdraw_application(app):
+    app.stage="withdrawn"
+    app.current_card=None
+    app.search_allowed=False
+    app.cohort_allowed=False
+    app.revision+=1
+    return {"stage":app.stage,"revision":app.revision}
+
+@router.post("/applications/{alias}/withdraw")
+async def withdraw(alias:UUID,user:Actor,db:DB):
+    allow(user,"candidate")
+    app=await require(db,Application,alias,lock=True)
+    check(app.owner==user.id)
+    if app.current_card:
+        card=await require(db,Card,app.current_card,lock=True)
+        check(card.application_id==app.id)
+        card.revoked=True
+        await db.execute(delete(Reveal).where(Reveal.card_id==card.id))
+    await db.execute(delete(Event).where(Event.application_id==app.id))
+    return withdraw_application(app)
+
 def log_event(db,user,app,kind,value):
     db.add(Event(application_id=app.id,actor=user.id,kind=kind,body=cipher.encrypt(json.dumps(value).encode())))
+
+def decoded_text(event):
+    """Return the stored string for events written before JSON encoding."""
+    raw=cipher.decrypt(event.body).decode("utf-8")
+    try:value=json.loads(raw)
+    except ValueError:return raw
+    return value if isinstance(value,str) else raw
 
 async def current(db,app):
     check(app.current_card)
@@ -225,14 +253,14 @@ class Message(Body):
 async def notes(alias:UUID,user:Actor,db:DB):
     await assigned(db,user,alias)
     rows=await db.execute(select(Event,User.label).join(User,User.id==Event.actor).where(Event.application_id==alias,Event.kind=="note").order_by(Event.created.desc()))
-    return [{"id":e.id,"created":e.created,"actor":actor,"body":json.loads(cipher.decrypt(e.body)),"mine":e.actor==user.id} for e,actor in rows]
+    return [{"id":e.id,"created":e.created,"actor":actor,"body":decoded_text(e),"mine":e.actor==user.id} for e,actor in rows]
 
 @router.post("/applications/{alias}/notes",status_code=201)
 async def add_note(alias:UUID,body:Message,user:Actor,db:DB):
     app,_=await assigned(db,user,alias,True)
     text=body.body.strip()
     check(text,422,"Enter a note")
-    note=Event(application_id=app.id,actor=user.id,kind="note",body=cipher.encrypt(text.encode()))
+    note=Event(application_id=app.id,actor=user.id,kind="note",body=cipher.encrypt(json.dumps(text).encode()))
     db.add(note)
     await db.flush()
     return {"id":note.id,"created":note.created,"actor":user.label,"body":text,"mine":True}
@@ -276,8 +304,11 @@ async def feedback_send(alias:UUID,body:FeedbackSend,user:Actor,db:DB):
     return {"id":message.id,"delivered":True}
 
 def event_body(event):
-    value=json.loads(cipher.decrypt(event.body))
+    raw=cipher.decrypt(event.body).decode("utf-8")
+    try:value=json.loads(raw)
+    except ValueError:value=raw
     if event.kind=="feedback" and isinstance(value,str):return {"text":value,"skill_ids":[],"read":True}
+    if not isinstance(value,(dict,list)):return decoded_text(event)
     return value
 
 @router.get("/applications/{alias}/events")

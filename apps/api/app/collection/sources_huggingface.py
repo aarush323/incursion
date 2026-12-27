@@ -148,14 +148,17 @@ async def _versions(
 ) -> list[dict[str, Any]]:
     observations: list[dict[str, Any]] = []
     api_path = f"/api/{_REPO_TYPES[repo_type]}/{repo_id}"
-    page = 1
     limit = 100
     commits: list[dict[str, Any]] = []
     seen: set[str] = set()
     reached_floor = False
-    while len(commits) < MAX_COMMITS:
+    # The commits endpoint paginates with a Link rel=next header carrying a
+    # "p" cursor; it ignores any explicit "page" parameter.
+    url: str | None = f"{api_path}/commits/{head}"
+    params: dict[str, Any] | None = {"limit": limit}
+    while url is not None and len(commits) < MAX_COMMITS:
         try:
-            response = await client.get(f"{api_path}/commits/{head}", params={"limit": limit, "page": page})
+            response = await client.get(url, params=params)
         except httpx.TimeoutException:
             gaps.add("timeout")
             break
@@ -169,7 +172,10 @@ async def _versions(
         if response.status_code == 403:
             gaps.add("denied")
             break
-        if response.status_code in (401, 404):
+        if response.status_code == 401:
+            gaps.add("denied")
+            break
+        if response.status_code == 404:
             gaps.add("unavailable")
             break
         if response.status_code >= 500:
@@ -214,7 +220,15 @@ async def _versions(
             break
         if len(payload) < limit:
             break
-        page += 1
+        next_url = response.links.get("next", {}).get("url")
+        if next_url is None:
+            break
+        parsed = httpx.URL(str(next_url))
+        if parsed.scheme != "https" or parsed.host != "huggingface.co":
+            gaps.add("schema_drift")
+            break
+        url = str(parsed)
+        params = None
     if not reached_floor and len(commits) >= MAX_COMMITS:
         gaps.add("truncated")
     for index, commit in enumerate(commits):
@@ -331,7 +345,10 @@ async def _get_payload(
     if response.status_code == 403:
         gaps.add("denied")
         return None
-    if response.status_code in (401, 404):
+    if response.status_code == 401:
+        gaps.add("denied")
+        return None
+    if response.status_code == 404:
         gaps.add("unavailable")
         return None
     if response.status_code >= 500:
