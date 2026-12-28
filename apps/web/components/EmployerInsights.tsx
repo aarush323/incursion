@@ -2,19 +2,10 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import {
-  ChartColumn,
-  Check,
-  CircleAlert,
-  Filter,
-  Search,
-  ShieldQuestion,
-  Table2,
-  X,
-} from "lucide-react";
-import { alias, api, date, label, useRead, useTask } from "../lib/api";
+import { Check, CircleAlert, Filter, ShieldQuestion, X } from "lucide-react";
+import { alias, api, label, useRead, useTask } from "../lib/api";
 import type { Entry, Requirement } from "../lib/types";
-import { Loading, Meter, Notice, Status } from "./Common";
+import { Loading, Notice, Status } from "./Common";
 import styles from "./employerInsights.module.css";
 
 type Predicate = {
@@ -117,16 +108,18 @@ export function FilterBar({
   onClear: () => void;
 }) {
   return (
-    <div className={styles.filterBar} role="status">
-      <Filter aria-hidden="true" className={styles.filterIcon} />
-      <p className={styles.filterText}>
-        <strong>Assistant filter.</strong> {applied.summary}. Showing {shown} of{" "}
-        {total} disclosed applications.
-      </p>
-      <button type="button" className="button secondary" onClick={onClear}>
-        <X aria-hidden="true" />
-        Clear filter
-      </button>
+    <div className="fm-card pad" role="status" style={{ padding: "12px 16px" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+        <Filter aria-hidden="true" size={16} />
+        <p className="note" style={{ flex: 1, minWidth: 200, color: "var(--ink)" }}>
+          <strong>Assistant filter.</strong> {applied.summary}. Showing {shown} of {total} disclosed
+          applications.
+        </p>
+        <button type="button" className="fm-btn secondary sm" onClick={onClear}>
+          <X aria-hidden="true" size={14} />
+          Clear filter
+        </button>
+      </div>
     </div>
   );
 }
@@ -165,120 +158,93 @@ export function AssistantPanel({
   const plan = answer && answer.state === "ok" ? answer.plan.plan : undefined;
 
   return (
-    <>
-      <p className="eyebrow">Read-only assistant</p>
-      <h2 className="sectionTitle" style={{ marginTop: 4 }}>
-        <Search
-          aria-hidden="true"
-          style={{ verticalAlign: "-3px", marginRight: 8 }}
-        />
-        Ask about this role’s evidence
-      </h2>
-      <p className="lede">
-        Ask a question about skills, evidence depth, coverage, cutoff or order.
-        The server applies its local filter grammar to applications that
-        authorized search and group matching. The question is not sent to a
-        language model and never changes a stage, grant or decision.
-      </p>
-
-      <form className={styles.askForm} onSubmit={submit}>
-        <label className="field">
-          Question
+    <div>
+      <form onSubmit={submit}>
+        <div className="fm-filterbar">
+          <label className="srOnly" htmlFor="assistant-question">
+            Filter candidates by evidence
+          </label>
           <input
+            id="assistant-question"
             value={question}
             onChange={(event) => setQuestion(event.target.value)}
             maxLength={1000}
-            placeholder="Show candidates with demonstrated SQL and automated testing"
+            placeholder="e.g. demonstrated SQL, unknown debugging"
             aria-describedby="assistant-hint"
           />
-          <span className="fieldHint" id="assistant-hint">
-            Use role skills, “demonstrated” or “unknown”, a coverage percentage,
-            a cutoff state, or an explicit sort. Keep it under 1,000 characters.
-          </span>
-        </label>
-        <label className="check">
+          <button
+            type="submit"
+            className="fm-btn primary"
+            disabled={busy || !question.trim()}
+          >
+            {busy ? "Filtering…" : "Filter"}
+          </button>
+          {applied ? (
+            <button type="button" className="fm-btn secondary" onClick={onClear}>
+              <X aria-hidden="true" size={14} />
+              Clear filter
+            </button>
+          ) : null}
+        </div>
+      </form>
+      <p className="fm-filter-hint" id="assistant-hint">
+        Filters this list only · private · never changes a stage. Use role skills, “demonstrated” or
+        “unknown”, a coverage percentage, a cutoff state, or an explicit sort.
+      </p>
+
+      <div className="fm-examples">
+        <span>Try</span>
+        {EXAMPLES.map((example) => (
+          <button
+            key={example}
+            type="button"
+            className="fm-example-btn"
+            disabled={busy}
+            onClick={() => {
+              setQuestion(example);
+              void ask(example);
+            }}
+          >
+            {example}
+          </button>
+        ))}
+      </div>
+
+      <details style={{ marginTop: 10 }}>
+        <summary className="note" style={{ cursor: "pointer" }}>
+          Assistant options
+        </summary>
+        <label className="fm-checkline" style={{ marginTop: 8 }}>
           <input
             type="checkbox"
             checked={assist}
             disabled={busy}
             onChange={(event) => setAssist(event.target.checked)}
           />
-          <span className="checkText">
-            Use DeepSeek Flash via OpenRouter for mixed evidence filters
-            <span className="fieldHint">
-              For “demonstrated SQL and unknown debugging”, only skill and
-              evidence labels are sent. The question and applications stay
-              private.
-            </span>
+          <span>
+            Use DeepSeek Flash via OpenRouter for mixed evidence filters. For “demonstrated SQL and
+            unknown debugging”, only skill and evidence labels are sent; the question and
+            applications stay private.
           </span>
         </label>
-        <div className={styles.askActions}>
-          <button
-            className="button"
-            type="submit"
-            disabled={busy || !question.trim()}
-          >
-            <Search aria-hidden="true" />
-            {busy ? "Searching…" : "Ask"}
-          </button>
-          {applied ? (
-            <button
-              type="button"
-              className="button secondary"
-              onClick={onClear}
-            >
-              <X aria-hidden="true" />
-              Clear filter
-            </button>
-          ) : null}
-        </div>
-      </form>
-
-      <div className={styles.examples}>
-        <span className={styles.examplesLabel}>Examples</span>
-        <div className={styles.exampleRow}>
-          {EXAMPLES.map((example) => (
-            <button
-              key={example}
-              type="button"
-              className={`secondary ${styles.example}`}
-              disabled={busy}
-              onClick={() => {
-                setQuestion(example);
-                void ask(example);
-              }}
-            >
-              {example}
-            </button>
-          ))}
-        </div>
-      </div>
+      </details>
 
       {error ? <Notice error={error} /> : null}
       {applied ? (
-        <div className={styles.filterBar}>
-          <Filter aria-hidden="true" className={styles.filterIcon} />
-          <p className={styles.filterText}>
-            <strong>Filter applied.</strong> {applied.summary}. The roster below
-            shows only these results.
-          </p>
-          <button type="button" className="button secondary" onClick={onClear}>
-            <X aria-hidden="true" />
-            Clear filter
-          </button>
-        </div>
+        <p className="fm-filter-hint" role="status">
+          <strong>Filter applied.</strong> {applied.summary}. The roster below shows only these
+          results.
+        </p>
       ) : null}
 
-      <div className={styles.answer} aria-busy={busy}>
+      <div className="fm-answer" aria-busy={busy}>
         {answer?.inference === "model" && (
-          <p className={styles.hint}>
-            DeepSeek checked how the evidence labels apply to the requested
-            skills.
+          <p className="fm-filter-hint">
+            The model checked how the evidence labels apply to the requested skills.
           </p>
         )}
-        {(answer?.inference === "disabled" ||
-          answer?.inference === "unresolved") && (
-          <p className={styles.hint}>
+        {(answer?.inference === "disabled" || answer?.inference === "unresolved") && (
+          <p className="fm-filter-hint">
             {answer.inference === "disabled"
               ? "Model assistance is off."
               : "The model could not resolve the filters."}{" "}
@@ -288,21 +254,14 @@ export function AssistantPanel({
         <p className="srOnly" role="status">
           {answerStatus(answer)}
         </p>
-        {answer === null ? (
-          <p className={styles.hint}>
-            Results are computed on the server from currently authorized
-            applications. A result is suppressed when the cohort or its
-            remainder is too small.
-          </p>
-        ) : answer.state === "clarify" ? (
+        {answer === null ? null : answer.state === "clarify" ? (
           <div className={`${styles.stateNote} ${styles.clarify}`}>
             <CircleAlert aria-hidden="true" />
             <div>
               <strong>More detail needed.</strong>
               <p>
-                Name a role skill, an evidence status, a coverage threshold or a
-                cutoff state. For example, “demonstrated SQL and automated
-                testing, coverage above 60, meets cutoff”.
+                Name a role skill, an evidence status, a coverage threshold or a cutoff state. For
+                example, “demonstrated SQL and automated testing, coverage above 60, meets cutoff”.
               </p>
             </div>
           </div>
@@ -312,10 +271,9 @@ export function AssistantPanel({
             <div>
               <strong>This question cannot be answered.</strong>
               <p>
-                The assistant filters only by role skills, evidence depth,
-                coverage, cutoff and order. It will not filter by identity,
-                demographics, institutions, compensation, prestige, private
-                notes or hidden evidence, and it never recommends or records a
+                The assistant filters only by role skills, evidence depth, coverage, cutoff and
+                order. It will not filter by identity, demographics, institutions, compensation,
+                prestige, private notes or hidden evidence, and it never recommends or records a
                 hiring decision. Rephrase using evidence criteria.
               </p>
             </div>
@@ -326,11 +284,10 @@ export function AssistantPanel({
             <div>
               <strong>Result suppressed to protect the cohort.</strong>
               <p>
-                Multi-person search is available only when at least five
-                distinct current applications have authorized it, and a filtered
-                group or its remainder must stay at five or more. No matching
-                total, count or alias is shown. Broaden the question or review
-                the disclosed roster manually.
+                Multi-person search is available only when at least five distinct current
+                applications have authorized it, and a filtered group or its remainder must stay at
+                five or more. No matching total, count or alias is shown. Broaden the question or
+                review the disclosed roster manually.
               </p>
             </div>
           </div>
@@ -358,29 +315,18 @@ export function AssistantPanel({
                 ) : (
                   <button
                     type="button"
-                    className="button secondary"
+                    className="fm-btn secondary sm"
                     onClick={() =>
                       onApply({
                         aliases: answer.rows.map((row) => row.alias),
-                        summary: plan
-                          ? planChips(plan).join(" · ")
-                          : "assistant result",
+                        summary: plan ? planChips(plan).join(" · ") : "assistant result",
                       })
                     }
                   >
-                    <Filter aria-hidden="true" />
+                    <Filter aria-hidden="true" size={14} />
                     Apply to roster
                   </button>
                 )}
-                <button
-                  type="button"
-                  className="button secondary"
-                  onClick={onClear}
-                  disabled={!applied}
-                >
-                  <X aria-hidden="true" />
-                  Clear filter
-                </button>
               </div>
             </div>
 
@@ -394,17 +340,14 @@ export function AssistantPanel({
               </ul>
             ) : null}
 
-            <ul className={styles.resultList}>
+            <ul className="fm-answer-list">
               {answer.rows.map((row) => (
-                <li key={row.alias} className={styles.resultRow}>
-                  <Link
-                    href={`/work/roles/${roleId}/applications/${row.alias}`}
-                    className={styles.resultAlias}
-                  >
+                <li key={row.alias} className="fm-answer-row">
+                  <Link href={`/work/roles/${roleId}/applications/${row.alias}`}>
                     {alias(row.alias)}
                   </Link>
                   <Status value={row.stage} />
-                  <span className={styles.resultMetric}>
+                  <span className="fm-answer-meta">
                     <strong>
                       {row.score === null
                         ? `${num(row.points_low)}–${num(row.points_high)}`
@@ -412,25 +355,25 @@ export function AssistantPanel({
                     </strong>{" "}
                     {row.score === null ? "possible points" : "points"}
                   </span>
-                  <span className={styles.resultMetric}>
+                  <span className="fm-answer-meta">
                     <strong>{num(row.coverage)}%</strong> coverage
                   </span>
-                  <span className={styles.resultMetric}>
+                  <span className="fm-answer-meta">
                     <strong>{label(row.cutoff_state)}</strong> cutoff
                   </span>
                 </li>
               ))}
             </ul>
 
-            <p className={styles.footNote}>
-              Computed at this revision from currently authorized search and
-              group-matching approvals. Applying a filter changes only this
-              view; decisions stay manual in each application.
+            <p className="note">
+              Computed at this revision from currently authorized search and group-matching
+              approvals. Applying a filter changes only this view; decisions stay manual in each
+              application.
             </p>
           </>
         )}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -440,90 +383,76 @@ export function CohortPanel({ roleId }: { roleId: string }) {
 
   return (
     <>
-      <p className="eyebrow">Cohort analytics</p>
-      <h2 className="sectionTitle" style={{ marginTop: 4 }}>
-        <ChartColumn
-          aria-hidden="true"
-          style={{ verticalAlign: "-3px", marginRight: 8 }}
-        />
-        What the cohort shows
-      </h2>
-      <p className="lede">
-        Aggregates cover only applications that separately authorized group
-        matching. Small groups are suppressed before any number is shown.
+      <div className="fm-section-head" style={{ marginBottom: 4 }}>
+        <h2 style={{ fontSize: 20 }}>Cohort coverage</h2>
+      </div>
+      <p className="note" style={{ marginBottom: 14 }}>
+        Share of opted-in candidates with evidence for each skill. Small groups stay hidden.
       </p>
 
       {analytics.error ? (
         <>
           <Notice error={analytics.error} />
-          <button className="button secondary" onClick={analytics.refresh}>
+          <button className="fm-btn secondary sm" onClick={analytics.refresh}>
             Retry
           </button>
         </>
       ) : data === undefined ? (
         <Loading />
       ) : data.state === "suppressed" ? (
-        <div
-          className={`${styles.stateNote} ${styles.suppressed}`}
-          role="status"
-        >
-          <ShieldQuestion aria-hidden="true" />
-          <div>
-            <strong>Cohort analytics suppressed.</strong>
-            <p>
-              Aggregate coverage is shown only when at least five distinct
-              applications have authorized group matching. No counts or
-              requirement breakdowns are available below that threshold. Review
-              disclosed applications individually or invite more candidates.
-            </p>
-          </div>
+        <div className="callout" role="status">
+          <strong>Cohort analytics suppressed.</strong> Aggregate coverage is shown only when at
+          least five distinct applications have authorized group matching. No counts or requirement
+          breakdowns are available below that threshold. Review disclosed applications individually
+          or invite more candidates.
         </div>
       ) : (
         <>
-          <div className="factGrid">
-            <div className="fact">
-              <span className="factLabel">Authorized cohort</span>
-              <span className="factValue">{data.count} applications</span>
+          <div
+            className="fm-stats"
+            style={{ gridTemplateColumns: "repeat(2, minmax(0, 1fr))", marginBottom: 16 }}
+          >
+            <div className="fm-stat">
+              <div className="fm-stat-v">{data.count}</div>
+              <div className="fm-stat-l">Authorized cohort</div>
             </div>
-            <div className="fact">
-              <span className="factLabel">Average coverage</span>
-              <span className="factValue">{num(data.coverage)}%</span>
+            <div className="fm-stat">
+              <div className="fm-stat-v">{num(data.coverage)}%</div>
+              <div className="fm-stat-l">Average coverage</div>
             </div>
           </div>
 
-          <ul
-            className={styles.analyticsList}
-            aria-label="Applications with observed evidence by requirement"
+          <div
+            className="fm-bars"
+            role="img"
+            aria-label={
+              "Cohort coverage: " +
+              data.skills
+                .map((item) => `${label(item.skill)} ${item.observed} of ${data.count}`)
+                .join(", ")
+            }
           >
             {data.skills.map((item) => {
               const share =
-                data.count > 0
-                  ? Math.round((item.observed / data.count) * 100)
-                  : 0;
+                data.count > 0 ? Math.round((item.observed / data.count) * 100) : 0;
               return (
-                <li key={item.skill} className={styles.analyticsRow}>
-                  <span className={styles.analyticsName}>
-                    {label(item.skill)}
+                <div key={item.skill} className="fm-bar-row">
+                  <span>{label(item.skill)}</span>
+                  <span className="fm-bar-track">
+                    <span className="fm-bar-fill" style={{ width: `${share}%` }} />
                   </span>
-                  <span className={styles.bar} aria-hidden="true">
-                    <span
-                      className={styles.barFill}
-                      style={{ width: `${share}%` }}
-                    />
+                  <span className="fm-bar-val">
+                    {item.observed} of {data.count}
                   </span>
-                  <span className={styles.analyticsCount}>
-                    {item.observed} of {data.count} observed
-                  </span>
-                </li>
+                </div>
               );
             })}
-          </ul>
+          </div>
 
-          <p className={styles.footNote}>
-            A requirement with no observation stays unknown; it is never
-            inferred. Counts include only applications that authorized group
-            matching, and groups below the threshold are suppressed
-            automatically.
+          <p className="note" style={{ marginTop: 14 }}>
+            A requirement with no observation stays unknown; it is never inferred. Counts include
+            only applications that authorized group matching, and groups below the threshold are
+            suppressed automatically.
           </p>
         </>
       )}
@@ -554,58 +483,55 @@ export function ComparePanel({
 
   return (
     <>
-      <p className="eyebrow">Manual comparison</p>
-      <h2 className="sectionTitle" style={{ marginTop: 4 }}>
-        <Table2
-          aria-hidden="true"
-          style={{ verticalAlign: "-3px", marginRight: 8 }}
-        />
-        Compare disclosed applications
-      </h2>
-      <p className="lede">
-        Choose two or three applications from the disclosed roster. The
-        comparison uses only shared evidence, never identity, notes or hidden
-        data, and it never changes a stage.
-      </p>
+      <div className="fm-section-head" style={{ marginBottom: 10 }}>
+        <h2 style={{ fontSize: 20 }}>Compare candidates</h2>
+        <Link className="fm-linkbtn" href={`/work/roles/${roleId}`}>
+          Change selection
+        </Link>
+      </div>
 
       {entries.length === 0 ? (
-        <p className="emptyNote">
-          No disclosed applications are available to compare yet.
-        </p>
+        <p className="note">No disclosed applications are available to compare yet.</p>
       ) : (
-        <fieldset className={styles.picker}>
-          <legend className={styles.pickerLegend}>
+        <fieldset style={{ border: 0, padding: 0, margin: "0 0 12px", minWidth: 0 }}>
+          <legend className="note" style={{ marginBottom: 6 }}>
             Select two or three applications
           </legend>
-          <ul className={styles.pickList}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 18px" }}>
             {entries.map((entry) => {
               const checked = selected.includes(entry.alias);
               return (
-                <li key={entry.alias}>
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      disabled={!checked && selected.length >= 3}
-                      onChange={() => toggle(entry.alias)}
-                    />
-                    <span className="checkText">
-                      <span>{alias(entry.alias)}</span>
-                      <span className="checkHint">
-                        {scoreText(entry)} · {num(entry.coverage)}% coverage ·
-                        updated {date(entry.shared)}
-                      </span>
+                <label key={entry.alias} className="fm-checkline">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={!checked && selected.length >= 3}
+                    onChange={() => toggle(entry.alias)}
+                  />
+                  <span>
+                    <strong>{alias(entry.alias)}</strong>{" "}
+                    <span className="note">
+                      {scoreText(entry)} · {num(entry.coverage)}% coverage
                     </span>
-                  </label>
-                </li>
+                  </span>
+                </label>
               );
             })}
-          </ul>
+          </div>
         </fieldset>
       )}
 
-      <div className={styles.compareActions}>
-        <span className={styles.hint} role="status">
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 12,
+          flexWrap: "wrap",
+          marginBottom: 12,
+        }}
+      >
+        <span className="note" role="status">
           {selected.length === 0
             ? "No applications selected."
             : selected.length === 1
@@ -616,93 +542,103 @@ export function ComparePanel({
         </span>
         <button
           type="button"
-          className="button secondary"
+          className="fm-btn secondary sm"
           onClick={() => setSelected([])}
           disabled={selected.length === 0}
         >
-          <X aria-hidden="true" />
+          <X aria-hidden="true" size={14} />
           Clear selection
         </button>
       </div>
 
       {chosen.length >= 2 ? (
-        <div className={styles.compareGrid}>
-          {chosen.map((entry) => (
-            <article className={styles.compareCard} key={entry.alias}>
-              <header className={styles.compareHead}>
-                <div>
-                  <h3 className={styles.compareName}>{alias(entry.alias)}</h3>
-                  <Status value={entry.stage} />
-                </div>
-                <Link
-                  className={styles.compareLink}
-                  href={`/work/roles/${roleId}/applications/${entry.alias}`}
-                >
-                  Open application
-                </Link>
-              </header>
-              <div className={styles.compareMetrics}>
-                <span>
-                  <strong>{scoreText(entry)}</strong>
-                </span>
-                <span>
-                  <strong>{num(entry.coverage)}%</strong> coverage
-                </span>
-                <span>
-                  <strong>{label(entry.cutoff_state)}</strong> cutoff
-                </span>
-              </div>
-              <p className={styles.hint}>
-                Strongest evidence:{" "}
-                {entry.strength
-                  ? `${label(entry.strength.skill)} · L${entry.strength.level}`
-                  : "not established"}
-                .
-              </p>
-              <ul className={styles.compareSkills}>
-                {requirements.map((requirement) => {
-                  const row = entry.rows.find(
-                    (item) => item.skill === requirement.skill,
-                  );
-                  return (
-                    <li key={requirement.skill} className={styles.compareSkill}>
-                      <span className={styles.compareSkillName}>
-                        {label(requirement.skill)}
-                      </span>
-                      <span className={styles.compareMeta}>
-                        Target {requirement.target} · {requirement.weight}%
-                      </span>
-                      <span className={styles.compareLevel}>
-                        {row?.level === null || row?.level === undefined ? (
-                          <span className={styles.unknown}>Unknown</span>
-                        ) : (
-                          <>
-                            <Meter level={row.level} /> L{row.level}
-                          </>
-                        )}
-                      </span>
-                      <span className={styles.compareMeta}>
-                        {row?.points === null || row?.points === undefined
-                          ? "—"
-                          : `${num(row.points)} pts`}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </article>
-          ))}
+        <div className="fm-tablewrap">
+          <table className="tbl">
+            <thead>
+              <tr>
+                <th>Requirement</th>
+                {chosen.map((entry) => (
+                  <th key={entry.alias}>
+                    <Link href={`/work/roles/${roleId}/applications/${entry.alias}`}>
+                      {alias(entry.alias)}
+                    </Link>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {requirements.map((requirement) => (
+                <tr key={requirement.skill}>
+                  <td>
+                    <strong>{label(requirement.skill)}</strong>
+                    <span className="cand-sub">
+                      Target {requirement.target} · {requirement.weight}%
+                    </span>
+                  </td>
+                  {chosen.map((entry) => {
+                    const row = entry.rows.find((item) => item.skill === requirement.skill);
+                    return (
+                      <td key={entry.alias}>
+                        {row?.level === null || row?.level === undefined
+                          ? "Unknown"
+                          : `${"Level " + row.level} · ${
+                              row.points === null || row.points === undefined
+                                ? "—"
+                                : num(row.points) + " pts"
+                            }`}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+              <tr>
+                <td>
+                  <strong>Confirmed points</strong>
+                </td>
+                {chosen.map((entry) => (
+                  <td key={entry.alias}>
+                    <strong>{scoreText(entry)}</strong>
+                  </td>
+                ))}
+              </tr>
+              <tr>
+                <td>
+                  <strong>Coverage</strong>
+                </td>
+                {chosen.map((entry) => (
+                  <td key={entry.alias}>{num(entry.coverage)}%</td>
+                ))}
+              </tr>
+              <tr>
+                <td>
+                  <strong>Cutoff</strong>
+                </td>
+                {chosen.map((entry) => (
+                  <td key={entry.alias}>{label(entry.cutoff_state)}</td>
+                ))}
+              </tr>
+              <tr>
+                <td>
+                  <strong>Stage</strong>
+                </td>
+                {chosen.map((entry) => (
+                  <td key={entry.alias}>
+                    <Status value={entry.stage} />
+                  </td>
+                ))}
+              </tr>
+            </tbody>
+          </table>
         </div>
       ) : (
-        <p className={styles.hint} style={{ marginTop: 12 }}>
-          Select at least two disclosed applications to see a side-by-side
-          comparison.
+        <p className="note">
+          Select at least two disclosed applications to see a side-by-side comparison.
         </p>
       )}
 
-      <p className={styles.footNote}>
-        Levels are evidence depth, not career seniority. A missing skill row
-        stays unknown. This view is display-only.
+      <p className="note" style={{ marginTop: 12 }}>
+        Levels are evidence depth, not career seniority. A missing skill row stays unknown. This
+        view is display-only and never changes a stage.
       </p>
     </>
   );
