@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import Brief, { findingArea, findingTitle } from "./Brief";
 import Scoreboard from "./Scoreboard";
 import EvidenceVisuals from "./EvidenceVisuals";
@@ -163,7 +164,7 @@ type Observed = Observation & {
   schema_version?: number;
 };
 
-type View =
+export type View =
   | { name: "history" }
   | { name: "collect" }
   | { name: "progress"; batchId: string }
@@ -592,6 +593,7 @@ function CollectView({
   );
   const [intake, setIntake] = useState<IntakeResult | null>(null);
   const [intakePicked, setIntakePicked] = useState<string[]>([]);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const { run, busy, error } = useTask();
 
   const pickedSuggestions = (intake?.suggestions ?? []).filter((item) =>
@@ -719,472 +721,524 @@ function CollectView({
       }));
 
   return (
-    <div className={styles.evRoot}>
-      <header className={styles.evHead}>
+    <div>
+      <div className="fm-crumbs">
+        <button type="button" className="fm-linkbtn" onClick={onBack}>
+          Evidence
+        </button>
+        <span className="sep">/</span>
+        <span className="here">New collection</span>
+      </div>
+
+      <ol className="fm-steps" aria-label="Steps">
+        <li
+          className={"fm-step" + (step > 1 ? " done" : "") + (step === 1 ? " active" : "")}
+          aria-current={step === 1 ? "step" : undefined}
+        >
+          <span className="num">{step > 1 ? "✓" : "1"}</span>Sources
+        </li>
+        <li className="fm-step-sep" aria-hidden="true">›</li>
+        <li
+          className={"fm-step" + (step > 2 ? " done" : "") + (step === 2 ? " active" : "")}
+          aria-current={step === 2 ? "step" : undefined}
+        >
+          <span className="num">{step > 2 ? "✓" : "2"}</span>Claims
+        </li>
+        <li className="fm-step-sep" aria-hidden="true">›</li>
+        <li className={"fm-step" + (step === 3 ? " active" : "")} aria-current={step === 3 ? "step" : undefined}>
+          <span className="num">3</span>Review &amp; authorise
+        </li>
+      </ol>
+
+      <div className="fm-page-head">
         <div>
-          <p className="eyebrow">Candidate evidence</p>
-          <h2>Add evidence</h2>
-          <p>
-            Choose the sources to collect. Nothing is read until you authorise
-            this collection, and withdrawal deletes what was collected.
+          <h1>
+            {step === 1
+              ? "Where should we collect from?"
+              : step === 2
+                ? "Which claims should this collection check?"
+                : "Review & authorise"}
+          </h1>
+          <p className="fm-lede">
+            {step === 1
+              ? synthetic
+                ? "Synthetic sources generate example activity. Nothing leaves this workspace."
+                : "Upload a document to detect sources, or add a public profile. Only public data you authorise is read."
+              : step === 2
+                ? "Unchecked claims aren’t assessed — nothing is held against you."
+                : "Check the sources, window and consent before collecting."}
           </p>
         </div>
-        <div className={styles.evActions}>
-          <button className="button secondary" onClick={onBack}>
-            <ArrowLeft aria-hidden="true" />
-            Back to history
-          </button>
-        </div>
-      </header>
+      </div>
 
-      {synthetic ? (
-        <div className={`${styles.modeNote} ${styles.synthetic}`}>
-          <CircleAlert aria-hidden="true" />
-          <span>
-            <strong>Synthetic workspace</strong>
-            Sources here are generated examples. No provider is contacted and
-            nothing leaves this workspace.
-          </span>
-        </div>
-      ) : (
-        <div className={styles.modeNote}>
-          <ShieldCheck aria-hidden="true" />
-          <span>
-            <strong>Live sources</strong>
-            Only public data you authorise is read, for the window and retention
-            shown below. Rings import is unsupported for live accounts until the
-            export format is available.
-          </span>
-        </div>
-      )}
-
-      {synthetic ? (
-        <section>
-          <header className={styles.evHead}>
-            <div>
-              <h2>Choose synthetic sources</h2>
-              <p>Each source yields one synthetic activity set.</p>
-            </div>
-          </header>
-          <div className={styles.sourceGrid}>
-            {FIXTURE_SOURCES.map((source) => (
-              <div
-                key={source}
-                className={
-                  styles.sourceCard +
-                  (picked[source] ? ` ${styles.selected}` : "")
-                }
-              >
-                <div className={styles.sourceTop}>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={Boolean(picked[source])}
-                      onChange={() => toggleSource(source)}
-                    />
-                    {sourceName(source)}
-                  </label>
-                  <p className={styles.streamsNote}>
-                    Streams:{" "}
-                    {(SOURCE_STREAMS[source] ?? []).map(label).join(", ")}
-                  </p>
+      {step === 1 ? (
+        synthetic ? (
+          <div className="fm-card" role="group" aria-label="Synthetic sources">
+            {FIXTURE_SOURCES.map((source) => {
+              const on = Boolean(picked[source]);
+              const example = EXAMPLES.find((entry) => entry.key === picked[source]);
+              return (
+                <div key={source} className="fm-opt" style={{ cursor: "default" }}>
+                  <input
+                    id={`src-${source}`}
+                    type="checkbox"
+                    checked={on}
+                    onChange={() => toggleSource(source)}
+                  />
+                  <div className="fm-opt-body">
+                    <label htmlFor={`src-${source}`} style={{ cursor: "pointer", display: "block" }}>
+                      <span className="fm-opt-title">{sourceName(source)}</span>
+                      <span className="fm-opt-sub">
+                        Streams: {(SOURCE_STREAMS[source] ?? []).map(label).join(", ")}
+                      </span>
+                    </label>
+                    {source === "rings" ? (
+                      <p className="note" style={{ marginTop: 6 }}>
+                        <strong>Rings consent:</strong> {RINGS_NOTE}
+                      </p>
+                    ) : null}
+                    {on ? (
+                      <div className="fm-inline-edit" style={{ marginTop: 8 }}>
+                        <label>
+                          Example set
+                          <select
+                            aria-label={`${sourceName(source)} example`}
+                            value={picked[source]}
+                            onChange={(event) => setExample(source, event.target.value)}
+                          >
+                            {EXAMPLES.map((item) => (
+                              <option key={item.key} value={item.key}>
+                                {item.name}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <span className="note" style={{ alignSelf: "center", maxWidth: "46ch" }}>
+                          {example?.hint}
+                        </span>
+                      </div>
+                    ) : null}
+                  </div>
                 </div>
-                {source === "rings" ? (
-                  <p className={styles.ringsNote}>
-                    <strong>Rings consent:</strong> {RINGS_NOTE}
-                  </p>
-                ) : null}
-                <div className={styles.exampleRow}>
+              );
+            })}
+          </div>
+        ) : (
+          <>
+            <div className="fm-card pad">
+              <h3 className="card-title">Upload a document</h3>
+              <div className="fm-upload-grid">
+                <label>
+                  Document kind
                   <select
-                    aria-label={`${sourceName(source)} example`}
-                    value={picked[source] ?? "summit"}
-                    disabled={!picked[source]}
-                    onChange={(event) => setExample(source, event.target.value)}
+                    value={kind}
+                    onChange={(event) =>
+                      setKind(event.target.value as "resume" | "certificate" | "cp_image")
+                    }
                   >
-                    {EXAMPLES.map((example) => (
-                      <option key={example.key} value={example.key}>
-                        {example.name}
-                      </option>
-                    ))}
+                    <option value="resume">Résumé (PDF)</option>
+                    <option value="certificate">Certificate (PDF or image)</option>
+                    <option value="cp_image">Competitive programming screenshot</option>
                   </select>
-                  {picked[source] ? (
-                    <p className={styles.exampleHint}>
-                      {
-                        EXAMPLES.find((entry) => entry.key === picked[source])
-                          ?.hint
-                      }
+                </label>
+                <label>
+                  File
+                  <input
+                    type="file"
+                    accept={acceptFor}
+                    onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="fm-btn secondary"
+                  disabled={busy || !file}
+                  onClick={scan}
+                >
+                  <Upload aria-hidden="true" size={15} />
+                  Upload and scan
+                </button>
+              </div>
+              {intake ? (
+                <div style={{ marginTop: 12 }}>
+                  {intake.warnings.length > 0 ? (
+                    <p className="note">
+                      {intake.warnings.map((warning) => (
+                        <span key={warning}>{warningLabel(warning)} </span>
+                      ))}
+                    </p>
+                  ) : null}
+                  {intake.proposed_counts ? (
+                    <p className="note" style={{ marginTop: 8 }}>
+                      Parsed counts, for your confirmation only:{" "}
+                      <strong>
+                        {Object.entries(intake.proposed_counts)
+                          .map(([key, value]) => `${label(key)} ${value}`)
+                          .join(", ")}
+                      </strong>{" "}
+                      — a screenshot never verifies an account.
+                    </p>
+                  ) : null}
+                  {intake.suggestions.length > 0 ? (
+                    <>
+                      <h4 style={{ margin: "12px 0 4px", fontSize: 13, fontWeight: 600 }}>
+                        Detected sources
+                      </h4>
+                      {intake.suggestions.map((item) => (
+                        <div key={item.source} className="fm-checkline" style={{ padding: "3px 0" }}>
+                          <input
+                            type="checkbox"
+                            id={`suggest-${item.source}`}
+                            checked={intakePicked.includes(item.target_id)}
+                            onChange={() => toggleSuggestion(item.target_id)}
+                          />
+                          <label htmlFor={`suggest-${item.source}`} style={{ cursor: "pointer" }}>
+                            {sourceName(item.source)} · detected from your document
+                          </label>
+                        </div>
+                      ))}
+                    </>
+                  ) : (
+                    <p className="note" style={{ marginTop: 8 }}>
+                      No supported sources detected. You can still add one manually.
+                    </p>
+                  )}
+                  {intake.claim_drafts.length > 0 ? (
+                    <p className="note" style={{ marginTop: 8 }}>
+                      Proposed claims from the document:{" "}
+                      {intake.claim_drafts
+                        .map((draft) => draft.predicate)
+                        .filter((predicate): predicate is string => Boolean(predicate))
+                        .map((predicate) => PREDICATE_LABELS[predicate] ?? label(predicate))
+                        .join(", ")}
+                      . Select matching claims on the next step to have them checked.
                     </p>
                   ) : null}
                 </div>
+              ) : null}
+            </div>
+
+            <div className="fm-card pad" style={{ marginTop: 14 }}>
+              <h3 className="card-title">Or add a public profile</h3>
+              <div className="fm-upload-grid">
+                <label>
+                  Source
+                  <select
+                    value={manualSource}
+                    onChange={(event) => setManualSource(event.target.value)}
+                  >
+                    {LIVE_SOURCES.map((source) => (
+                      <option key={source} value={source} disabled={usedSources.has(source)}>
+                        {sourceName(source)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  {manualSource === "leetcode" || manualSource === "codechef"
+                    ? "Solved count (self-reported)"
+                    : "Public profile or repository"}
+                  <input
+                    type={
+                      manualSource === "leetcode" || manualSource === "codechef"
+                        ? "number"
+                        : "text"
+                    }
+                    min={
+                      manualSource === "leetcode" || manualSource === "codechef" ? 0 : undefined
+                    }
+                    value={manualLocator}
+                    placeholder={
+                      manualSource === "leetcode" || manualSource === "codechef"
+                        ? "e.g. 120"
+                        : "profile or repository locator"
+                    }
+                    onChange={(event) => setManualLocator(event.target.value)}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="fm-btn secondary"
+                  disabled={!manualLocator.trim() || usedSources.has(manualSource)}
+                  onClick={addManual}
+                >
+                  <Plus aria-hidden="true" size={15} />
+                  Add source
+                </button>
               </div>
-            ))}
-          </div>
-        </section>
-      ) : (
-        <section>
-          <header className={styles.evHead}>
-            <div>
-              <h2>Choose live sources</h2>
-              <p>
-                Upload a document to detect sources, or enter a public profile.
-                Suggested targets are stored only until you start or cancel.
-              </p>
-            </div>
-          </header>
-
-          <div className="panel">
-            <div className={styles.uploadRow}>
-              <label>
-                Document kind
-                <select
-                  value={kind}
-                  onChange={(event) =>
-                    setKind(
-                      event.target.value as
-                        "resume" | "certificate" | "cp_image",
-                    )
-                  }
-                >
-                  <option value="resume">Résumé (PDF)</option>
-                  <option value="certificate">
-                    Certificate (PDF or image)
-                  </option>
-                  <option value="cp_image">
-                    Competitive programming screenshot
-                  </option>
-                </select>
-              </label>
-              <label>
-                File
-                <input
-                  type="file"
-                  accept={acceptFor}
-                  onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-                />
-              </label>
-              <button
-                className="button secondary"
-                disabled={busy || !file}
-                onClick={scan}
-              >
-                <Upload aria-hidden="true" />
-                Upload and scan
-              </button>
-            </div>
-            {intake ? (
-              <>
-                {intake.warnings.length > 0 ? (
-                  <p className={styles.warnNote} style={{ marginTop: 12 }}>
-                    {intake.warnings.map((warning) => (
-                      <span key={warning}>{warningLabel(warning)} </span>
-                    ))}
-                  </p>
-                ) : null}
-                {intake.proposed_counts ? (
-                  <p className={styles.countNote} style={{ marginTop: 12 }}>
-                    Parsed counts, for your confirmation only:{" "}
-                    <strong>
-                      {Object.entries(intake.proposed_counts)
-                        .map(([key, value]) => `${label(key)} ${value}`)
-                        .join(", ")}
-                    </strong>{" "}
-                    — a screenshot never verifies an account.
-                  </p>
-                ) : null}
-                {intake.suggestions.length > 0 ? (
-                  <>
-                    <h2 style={{ marginTop: 16 }}>Detected sources</h2>
-                    {intake.suggestions.map((item) => (
-                      <div key={item.source} className={styles.suggestionRow}>
-                        <input
-                          type="checkbox"
-                          id={`suggest-${item.source}`}
-                          checked={intakePicked.includes(item.target_id)}
-                          onChange={() => toggleSuggestion(item.target_id)}
-                        />
-                        <label htmlFor={`suggest-${item.source}`}>
-                          {sourceName(item.source)} · detected from your
-                          document
-                        </label>
-                      </div>
-                    ))}
-                  </>
-                ) : (
-                  <p className={styles.countNote} style={{ marginTop: 12 }}>
-                    No supported sources detected. You can still add one
-                    manually.
-                  </p>
-                )}
-                {intake.claim_drafts.length > 0 ? (
-                  <p className={styles.countNote} style={{ marginTop: 12 }}>
-                    Proposed claims from the document:{" "}
-                    {intake.claim_drafts
-                      .map((draft) => draft.predicate)
-                      .filter((predicate): predicate is string =>
-                        Boolean(predicate),
-                      )
-                      .map(
-                        (predicate) =>
-                          PREDICATE_LABELS[predicate] ?? label(predicate),
-                      )
-                      .join(", ")}
-                    . Select matching claims below to have them checked.
-                  </p>
-                ) : null}
-              </>
-            ) : null}
-          </div>
-
-          <div className="panel" style={{ marginTop: 12 }}>
-            <div className={styles.manualRow}>
-              <label>
-                Source
-                <select
-                  value={manualSource}
-                  onChange={(event) => setManualSource(event.target.value)}
-                >
-                  {LIVE_SOURCES.map((source) => (
-                    <option
-                      key={source}
-                      value={source}
-                      disabled={usedSources.has(source)}
-                    >
-                      {sourceName(source)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                {manualSource === "leetcode" || manualSource === "codechef"
-                  ? "Solved count (self-reported)"
-                  : "Public profile or repository"}
-                <input
-                  type={
-                    manualSource === "leetcode" || manualSource === "codechef"
-                      ? "number"
-                      : "text"
-                  }
-                  min={
-                    manualSource === "leetcode" || manualSource === "codechef"
-                      ? 0
-                      : undefined
-                  }
-                  value={manualLocator}
-                  placeholder={
-                    manualSource === "leetcode" || manualSource === "codechef"
-                      ? "e.g. 120"
-                      : "profile or repository locator"
-                  }
-                  onChange={(event) => setManualLocator(event.target.value)}
-                />
-              </label>
-              <button
-                className="button secondary"
-                disabled={
-                  !manualLocator.trim() || usedSources.has(manualSource)
-                }
-                onClick={addManual}
-              >
-                <Plus aria-hidden="true" />
-                Add source
-              </button>
-            </div>
-            {targets.length > 0 ? (
-              <ul className={styles.targetList} style={{ marginTop: 12 }}>
-                {targets.map((entry) => (
-                  <li key={entry.key} className={styles.targetRow}>
-                    <span>
-                      <span className={styles.targetName}>
-                        {sourceName(entry.source)}
-                      </span>{" "}
-                      <span className={styles.targetMeta}>
-                        {entry.source === "leetcode" ||
-                        entry.source === "codechef"
-                          ? `${entry.locator} solved · self-reported`
-                          : entry.locator}
+              {targets.length > 0 ? (
+                <ul className="fm-progress-list" style={{ marginTop: 12 }}>
+                  {targets.map((entry) => (
+                    <li key={entry.key} className="fm-progress-row">
+                      <span className="grow">
+                        <strong>{sourceName(entry.source)}</strong>{" "}
+                        <span className="sub">
+                          {entry.source === "leetcode" || entry.source === "codechef"
+                            ? `${entry.locator} solved · self-reported`
+                            : entry.locator}
+                        </span>
                       </span>
-                    </span>
-                    <button
-                      className="icon"
-                      aria-label={`Remove ${sourceName(entry.source)}`}
-                      onClick={() => removeTarget(entry.key)}
-                    >
-                      <X size={16} />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
-        </section>
-      )}
+                      <button
+                        type="button"
+                        className="fm-btn ghost sm"
+                        aria-label={`Remove ${sourceName(entry.source)}`}
+                        onClick={() => removeTarget(entry.key)}
+                      >
+                        <X size={14} />
+                        Remove
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          </>
+        )
+      ) : null}
 
-      <section>
-        <header className={styles.evHead}>
-          <div>
-            <h2>Claims to check</h2>
-            <p>
-              Optional. Each selected claim is checked against the collected
-              evidence and shown as supported, contradicted, conflicting or
-              insufficient — never assumed true.
-            </p>
-          </div>
-        </header>
-        <div className="panel">
-          <div className={styles.claimsBox}>
+      {step === 2 ? (
+        <>
+          <div className="fm-card" role="group" aria-label="Claims">
             {CLAIM_OPTIONS.map((option) => (
-              <label key={option.predicate} className={styles.claimCheck}>
+              <label key={option.predicate} className="fm-opt">
                 <input
                   type="checkbox"
                   checked={claims.includes(option.predicate)}
                   onChange={() => toggleClaim(option.predicate)}
                 />
-                <span className={styles.claimCheckText}>
-                  <span>{option.label}</span>
-                  <span className={styles.claimCheckHint}>{option.hint}</span>
+                <span>
+                  <span className="fm-opt-title">{option.label}</span>
+                  <span className="fm-opt-sub">{option.hint}</span>
                 </span>
               </label>
             ))}
           </div>
-        </div>
-      </section>
-
-      <section>
-        <header className={styles.evHead}>
-          <div>
-            <h2>Window and retention</h2>
-            <p>
-              The window limits what is collected; retention limits how long
-              Fieldmark keeps it. Withdrawal deletes it sooner.
-            </p>
-          </div>
-        </header>
-        <div className={styles.numRow}>
-          <label>
-            Collect activity from the last (days)
-            <input
-              type="number"
-              min={1}
-              max={3650}
-              value={days}
-              onChange={(event) => {
-                setConsent(false);
-                setDays(Number(event.target.value));
-              }}
-            />
-          </label>
-          <label>
-            Keep the collection for (days)
-            <input
-              type="number"
-              min={1}
-              max={365}
-              value={expiresDays}
-              onChange={(event) => {
-                setConsent(false);
-                setExpiresDays(Number(event.target.value));
-              }}
-            />
-          </label>
-        </div>
-      </section>
-
-      <section>
-        <div className={styles.consentBox}>
-          <h2 style={{ margin: 0, fontSize: 18, lineHeight: "26px" }}>
-            What this collection reads
-          </h2>
-          {consentRows.length > 0 ? (
-            <ul className={styles.consentList}>
-              {consentRows.map((row) => (
-                <li key={row.source}>
-                  <span className={styles.consentSource}>
+          <div className="fm-card pad" style={{ marginTop: 14 }}>
+            <div className="fm-section-head" style={{ marginBottom: 8 }}>
+              <h3 className="card-title" style={{ margin: 0 }}>
+                Collecting from
+              </h3>
+              <button type="button" className="fm-linkbtn" onClick={() => setStep(1)}>
+                Change sources
+              </button>
+            </div>
+            <div className="fm-summary-line">
+              {consentRows.length > 0 ? (
+                consentRows.map((row) => (
+                  <span key={row.source} className="fm-chip">
                     {sourceName(row.source)}
                   </span>
-                  <span className={styles.consentStreams}>
-                    streams: {(row.streams ?? []).map(label).join(", ")}
-                    {row.note ? ` · example: ${row.note}` : ""}
-                  </span>
-                </li>
+                ))
+              ) : (
+                <span>No sources selected yet.</span>
+              )}
+            </div>
+          </div>
+        </>
+      ) : null}
+
+      {step === 3 ? (
+        <>
+          <div className="fm-card pad">
+            <div className="fm-section-head" style={{ marginBottom: 8 }}>
+              <h3 className="card-title" style={{ margin: 0 }}>
+                Collecting from
+              </h3>
+              <button type="button" className="fm-linkbtn" onClick={() => setStep(1)}>
+                Change sources
+              </button>
+            </div>
+            <div className="fm-summary-line">
+              {consentRows.map((row) => (
+                <span key={row.source} className="fm-chip">
+                  {sourceName(row.source)} · {(row.streams ?? []).map(label).join(", ")}
+                </span>
               ))}
-            </ul>
-          ) : (
-            <p className={styles.sectionNote}>
-              Choose at least one source to see its disclosure here.
+            </div>
+            {ringsSelected ? (
+              <p className="note" style={{ marginTop: 10 }}>
+                <strong>Rings consent:</strong> {RINGS_NOTE}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="fm-card pad" style={{ marginTop: 14 }}>
+            <div className="fm-section-head" style={{ marginBottom: 8 }}>
+              <h3 className="card-title" style={{ margin: 0 }}>
+                Claims to check
+              </h3>
+              <button type="button" className="fm-linkbtn" onClick={() => setStep(2)}>
+                Change claims
+              </button>
+            </div>
+            <div className="fm-summary-line">
+              {claims.length > 0 ? (
+                claims.map((predicate) => (
+                  <span key={predicate} className="fm-chip skill">
+                    {PREDICATE_LABELS[predicate] ?? label(predicate)}
+                  </span>
+                ))
+              ) : (
+                <span className="note">No claims selected. A collection without claims still verifies skills.</span>
+              )}
+            </div>
+          </div>
+
+          <div className="fm-card pad" style={{ marginTop: 14 }}>
+            <h3 className="card-title">Window &amp; retention</h3>
+            <div className="fm-inline-edit">
+              <label>
+                Collect activity from the last (days)
+                <input
+                  type="number"
+                  min={1}
+                  max={3650}
+                  value={days}
+                  onChange={(event) => {
+                    setConsent(false);
+                    setDays(Number(event.target.value));
+                  }}
+                />
+              </label>
+              <label>
+                Keep the collection for (days)
+                <input
+                  type="number"
+                  min={1}
+                  max={365}
+                  value={expiresDays}
+                  onChange={(event) => {
+                    setConsent(false);
+                    setExpiresDays(Number(event.target.value));
+                  }}
+                />
+              </label>
+            </div>
+            <p className="note" style={{ marginTop: 8 }}>
+              Last {days} days of activity · kept {expiresDays} days or until you withdraw.
             </p>
-          )}
-          {ringsSelected ? (
-            <p className={styles.ringsNote}>
-              <strong>Rings consent:</strong> {RINGS_NOTE}
-            </p>
-          ) : null}
-          <label className={styles.consentCheck}>
-            <input
-              type="checkbox"
-              checked={consent}
-              onChange={(event) => setConsent(event.target.checked)}
-            />
-            <span>
-              I authorise Fieldmark to collect the sources listed above for the
-              chosen window and retention. I can withdraw this consent at any
-              time; withdrawal deletes the collected evidence and any shares
-              issued from it. This authorization also runs skill-relevance
-              checks and a cited brief. DeepSeek Flash generates the brief
-              through OpenRouter. Fieldmark sends the model only closed
-              vocabulary values and numbered facts derived from the collected
-              records, never raw records, identifiers, free text, sources or
-              account details. The model selects cited facts and reason codes.
-              Fieldmark checks every citation before showing the summary. You
-              can withdraw reviewer sharing at any time. Relevance checks send
-              only the skill, signal and outcome to Jev through OpenRouter and
-              never change claims, scores or verdicts.
-            </span>
-          </label>
-          <p className={styles.sectionNote}>
-            Fieldmark’s LangGraph agent runs on the sanitized evidence facts
-            from this collection — never your identity, raw records or
-            credentials — using Jev and an OpenRouter LLM to check skill
-            relevance and write the English &amp; Hindi skill summary. Both
-            steps are on by default; clear either box to turn it off for this
-            collection.
-          </p>
-          <label className={styles.consentCheck}>
-            <input
-              type="checkbox"
-              checked={inferenceAllowed}
-              onChange={(event) => setInferenceAllowed(event.target.checked)}
-            />
-            <span>
-              AI skill-relevance checks (Jev through OpenRouter). Sends
-              sanitized evidence facts only, never identity, raw text or
-              credentials.
-            </span>
-          </label>
-          <label className={styles.consentCheck}>
-            <input
-              type="checkbox"
-              checked={summaryAllowed}
-              onChange={(event) => setSummaryAllowed(event.target.checked)}
-            />
-            <span>
-              AI plain-language English &amp; Hindi skill summary and reviewer
-              brief (OpenRouter LLM), generated from sanitized evidence facts
-              only.
-            </span>
-          </label>
+          </div>
+
+          <div className="fm-card pad" style={{ marginTop: 14 }}>
+            <h3 className="card-title">What this collection reads</h3>
+            <div className="fm-consent">
+              {consentRows.length > 0 ? (
+                <ul className="fm-consent-list">
+                  {consentRows.map((row) => (
+                    <li key={row.source}>
+                      <strong>{sourceName(row.source)}</strong>
+                      <span>
+                        streams: {(row.streams ?? []).map(label).join(", ")}
+                        {row.note ? ` · example: ${row.note}` : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="note">Choose at least one source to see its disclosure here.</p>
+              )}
+              <label className="fm-checkline">
+                <input
+                  type="checkbox"
+                  checked={consent}
+                  onChange={(event) => setConsent(event.target.checked)}
+                />
+                <span>
+                  <strong>I authorise Fieldmark to collect the sources listed above</strong> for the
+                  chosen window and retention. I can withdraw this consent at any time; withdrawal
+                  deletes the collected evidence and any shares issued from it. This authorisation
+                  also runs skill-relevance checks and a cited brief. DeepSeek Flash generates the
+                  brief through OpenRouter. Fieldmark sends the model only closed vocabulary values
+                  and numbered facts derived from the collected records, never raw records,
+                  identifiers, free text, sources or account details. The model selects cited facts
+                  and reason codes; Fieldmark checks every citation before showing the summary.
+                  Relevance checks send only the skill, signal and outcome to Jev through OpenRouter
+                  and never change claims, scores or verdicts.
+                </span>
+              </label>
+              <p className="note">
+                The LangGraph agent runs on sanitized evidence facts from this collection, never
+                your identity, raw records or credentials, using Jev and an OpenRouter LLM for
+                relevance checks and the English &amp; Hindi skill summary. Clear either box below
+                to turn that step off for this collection.
+              </p>
+              <label className="fm-checkline">
+                <input
+                  type="checkbox"
+                  checked={inferenceAllowed}
+                  onChange={(event) => setInferenceAllowed(event.target.checked)}
+                />
+                <span>
+                  AI skill-relevance checks (Jev through OpenRouter). Sends sanitized evidence facts
+                  only, never identity, raw text or credentials.
+                </span>
+              </label>
+              <label className="fm-checkline">
+                <input
+                  type="checkbox"
+                  checked={summaryAllowed}
+                  onChange={(event) => setSummaryAllowed(event.target.checked)}
+                />
+                <span>
+                  AI plain-language English &amp; Hindi skill summary and reviewer brief (OpenRouter
+                  LLM), generated from sanitized evidence facts only.
+                </span>
+              </label>
+            </div>
+          </div>
+        </>
+      ) : null}
+
+      {error ? (
+        <div style={{ marginTop: 14 }}>
+          <Notice error={error} />
         </div>
-      </section>
+      ) : null}
 
-      {error ? <Notice error={error} /> : null}
-
-      <div className={styles.evActions}>
-        <button className="button" disabled={busy || !ready} onClick={start}>
-          {busy ? "Starting…" : "Start collection"}
-          <ArrowRight aria-hidden="true" />
+      <div className="fm-formfoot">
+        <button
+          type="button"
+          className="fm-btn secondary"
+          onClick={step === 1 ? onBack : () => setStep(step === 3 ? 2 : 1)}
+        >
+          <ArrowLeft aria-hidden="true" size={15} />
+          {step === 1 ? "Back to evidence" : "Back"}
         </button>
-        <button className="secondary" onClick={onBack}>
-          Cancel
-        </button>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          {step === 1 ? (
+            <button
+              type="button"
+              className="fm-btn primary"
+              disabled={selectedSources.length === 0}
+              onClick={() => setStep(2)}
+            >
+              Continue
+              <ArrowRight aria-hidden="true" size={15} />
+            </button>
+          ) : null}
+          {step === 2 ? (
+            <button
+              type="button"
+              className="fm-btn primary"
+              disabled={selectedSources.length === 0}
+              onClick={() => setStep(3)}
+            >
+              Continue to review
+              <ArrowRight aria-hidden="true" size={15} />
+            </button>
+          ) : null}
+          {step === 3 ? (
+            <button
+              type="button"
+              className="fm-btn primary"
+              disabled={busy || !ready}
+              onClick={start}
+            >
+              {busy ? "Starting…" : "Start collection"}
+              <ArrowRight aria-hidden="true" size={15} />
+            </button>
+          ) : null}
+        </div>
       </div>
     </div>
   );
@@ -1228,82 +1282,78 @@ function ProgressView({
   ).length;
 
   return (
-    <div className={styles.evRoot}>
-      <header className={styles.evHead}>
+    <div>
+      <div className="fm-crumbs">
+        <button type="button" className="fm-linkbtn" onClick={onBack}>
+          Evidence
+        </button>
+        <span className="sep">/</span>
+        <span className="here">Collection in progress</span>
+      </div>
+      <div className="fm-page-head">
         <div>
-          <p className="eyebrow">Candidate evidence</p>
-          <h2>Collection in progress</h2>
-          <p>
-            Records appear as each source finishes. Progress shows actual
-            counts, never guessed percentages.
+          <h1>Collection in progress</h1>
+          <p className="fm-lede">
+            Records appear as each source finishes. Progress shows actual counts, never guessed
+            percentages.
           </p>
         </div>
-        <div className={styles.evActions}>
-          <button className="button secondary" onClick={onBack}>
-            <ArrowLeft aria-hidden="true" />
-            Back to history
-          </button>
-        </div>
-      </header>
+      </div>
 
       {batch.error ? (
         <>
           <Notice error={batch.error} />
-          <div className={styles.evActions}>
-            <button className="button secondary" onClick={onBack}>
-              Back to history
+          <div className="fm-inline-actions">
+            <button className="fm-btn secondary" onClick={onBack}>
+              Back to evidence
             </button>
           </div>
         </>
       ) : batch.data === undefined ? (
         <Loading />
       ) : (
-        <>
-          <p role="status">
+        <div className="fm-card pad">
+          <p className="note" role="status" style={{ marginBottom: 8 }}>
             {terminal
               ? `Collection finished with ${total} records.`
               : running > 0
                 ? `Collecting from ${running} source${running === 1 ? "" : "s"}…`
                 : "Waiting for the collection service…"}
           </p>
-          <ul className={styles.progressList}>
+          <ul className="fm-progress-list">
             {progress.map((row) => (
-              <li key={row.source} className={styles.progressRow}>
-                <span className={styles.progressSource}>
+              <li key={row.source} className="fm-progress-row">
+                <span className="grow">
                   <strong>{sourceName(row.source)}</strong>
-                  <span>
+                  <span className="sub">
                     {(SOURCE_STREAMS[row.source] ?? []).map(label).join(", ")}
                   </span>
                 </span>
                 <Status value={row.state} />
-                <span className={styles.progressCount}>
-                  {row.count} records
-                </span>
+                <span className="fm-inline-name">{row.count} records</span>
                 {row.gaps.length > 0 ? (
-                  <span className={styles.gapList}>
+                  <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                     {row.gaps.map((gap) => (
-                      <span key={gap} className={styles.gapChip}>
+                      <span key={gap} className="fm-chip">
                         {gapLabel(gap)}
                       </span>
                     ))}
                   </span>
-                ) : (
-                  <span />
-                )}
+                ) : null}
               </li>
             ))}
           </ul>
           {batch.data.status === "deferred" ? (
-            <p className={styles.sectionNote}>
+            <p className="note" style={{ marginTop: 10 }}>
               Retry scheduled by the service.
             </p>
           ) : null}
           {terminal ? (
-            <p className={styles.sectionNote}>
-              Opening the collection history…
+            <p className="note" style={{ marginTop: 10 }}>
+              Opening the report…
             </p>
           ) : null}
-        </>
+        </div>
       )}
     </div>
   );
@@ -1457,24 +1507,46 @@ function DetailView({
   }, [report]);
 
   return (
-    <div className={styles.evRoot}>
-      <header className={styles.evHead}>
+    <div>
+      <div className="fm-crumbs">
+        <button type="button" className="fm-linkbtn" onClick={onBack}>
+          Evidence
+        </button>
+        <span className="sep">/</span>
+        <span className="here">
+          {detail.data ? `Collection · ${date(detail.data.created)}` : "Report"}
+        </span>
+      </div>
+      <div className="fm-page-head">
         <div>
-          <h2>Proof-of-Work Analysis</h2>
+          <h1>Evidence report</h1>
+          {detail.data && report ? (
+            <div className="fm-meta">
+              <Status value={report.disposition} />
+              <span>
+                {Object.keys(report.skills).length} skill
+                {Object.keys(report.skills).length === 1 ? "" : "s"}
+              </span>
+              <span className="dot" />
+              <span>Collected {date(detail.data.created)}</span>
+              <span className="dot" />
+              <span>Revision {detail.data.revision}</span>
+            </div>
+          ) : null}
         </div>
-        <div className={styles.evActions}>
-          <button className="button secondary" onClick={onBack}>
-            <ArrowLeft aria-hidden="true" />
-            Back to history
+        <div className="fm-head-actions">
+          <button type="button" className="fm-btn secondary" onClick={onBack}>
+            <ArrowLeft aria-hidden="true" size={15} />
+            All evidence
           </button>
           {report ? (
-            <button className="button" onClick={onShare}>
-              <Share2 aria-hidden="true" />
-              Choose skills to share
+            <button type="button" className="fm-btn primary" onClick={onShare}>
+              <Share2 aria-hidden="true" size={15} />
+              Share a proof card
             </button>
           ) : null}
         </div>
-      </header>
+      </div>
 
       {detail.error ? (
         <>
@@ -1501,37 +1573,34 @@ function DetailView({
             independentUnits={independentUnits}
           />
 
-          <div className={styles.tabBar} role="tablist" aria-label="Analysis views">
+          <div className="fm-tabs" role="tablist" aria-label="Report views">
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === "overview"}
-              className={`${styles.tabBtn} ${activeTab === "overview" ? styles.tabActive : ""}`}
+              className={"fm-tab" + (activeTab === "overview" ? " active" : "")}
               onClick={() => setActiveTab("overview")}
             >
-              Executive overview
+              Summary
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === "proof"}
-              className={`${styles.tabBtn} ${activeTab === "proof" ? styles.tabActive : ""}`}
+              className={"fm-tab" + (activeTab === "proof" ? " active" : "")}
               onClick={() => setActiveTab("proof")}
             >
-              Skills &amp; proof trails ({demonstrated.length})
+              Skills &amp; evidence <span className="n">{demonstrated.length}</span>
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === "records"}
-              className={`${styles.tabBtn} ${activeTab === "records" ? styles.tabActive : ""}`}
+              className={"fm-tab" + (activeTab === "records" ? " active" : "")}
               onClick={() => setActiveTab("records")}
             >
-              Raw records &amp; checks ({records})
+              Checks &amp; raw data <span className="n">{records}</span>
             </button>
-            <span className={styles.tabMeta}>
-              {time(detail.data.created)} · rev {detail.data.revision}
-            </span>
           </div>
 
           {activeTab === "overview" ? (
@@ -1877,29 +1946,30 @@ function HistoryView({
   const [confirm, setConfirm] = useState<string | null>(null);
 
   return (
-    <div className={styles.evRoot}>
-      <header className={styles.evHead}>
+    <div>
+      <div className="fm-crumbs">
+        <Link href="/passport">Home</Link>
+        <span className="sep">/</span>
+        <span className="here">Evidence</span>
+      </div>
+      <div className="fm-page-head">
         <div>
-          <p className="eyebrow">Candidate evidence</p>
-          <h2>Your collections</h2>
-          <p>
-            Everything you have collected, with what each source provided.
-            Withdrawal deletes the collection and any shares issued from it.
-          </p>
+          <h1>Evidence</h1>
+          <p className="fm-lede">Collections you’ve authorised and what they support.</p>
         </div>
-        <div className={styles.evActions}>
-          <button className="button" onClick={onCollect}>
-            <Plus aria-hidden="true" />
+        <div className="fm-head-actions">
+          <button type="button" className="fm-btn primary" onClick={onCollect}>
+            <Plus aria-hidden="true" size={15} />
             Add evidence
           </button>
         </div>
-      </header>
+      </div>
 
       {error ? (
         <>
           <Notice error={error} />
-          <div className={styles.evActions}>
-            <button className="button secondary" onClick={reload}>
+          <div className="fm-inline-actions">
+            <button className="fm-btn secondary" onClick={reload}>
               Retry
             </button>
           </div>
@@ -1907,106 +1977,92 @@ function HistoryView({
       ) : entries === undefined ? (
         <Loading />
       ) : entries.length === 0 ? (
-        <section className={`panel ${styles.empty}`}>
-          <h2>No collections yet</h2>
-          <p>
-            Add evidence from a source you authorise. Claims you select are
-            checked against what is collected.
+        <div className="fm-card pad">
+          <h3 className="card-title">No collections yet</h3>
+          <p className="note">
+            Add evidence from a source you authorise. Claims you select are checked against what is
+            collected.
           </p>
-          <button className="button" onClick={onCollect}>
-            <Plus aria-hidden="true" />
-            Add evidence
-          </button>
-        </section>
+          <div className="fm-inline-actions">
+            <button type="button" className="fm-btn primary" onClick={onCollect}>
+              <Plus aria-hidden="true" size={15} />
+              Add evidence
+            </button>
+          </div>
+        </div>
       ) : (
-        <ul className={styles.histList}>
-          {entries.map((entry) => {
-            const records = entry.progress.reduce(
-              (sum, row) => sum + row.count,
-              0,
-            );
-            const gaps = [
-              ...new Set(entry.progress.flatMap((row) => row.gaps)),
-            ];
-            return (
-              <li key={entry.batch_id} className={styles.histCard}>
-                <div className={styles.histHead}>
-                  <span className={styles.histTitle}>
-                    Collection {date(entry.created)}
-                  </span>
-                  <Status value={entry.status} />
-                  {entry.disposition ? (
-                    <Status value={entry.disposition} />
-                  ) : null}
-                  <span className={styles.histMeta}>
-                    {entry.progress.length} source
-                    {entry.progress.length === 1 ? "" : "s"} · {records} records
-                  </span>
-                  <span className={styles.histMeta}>
-                    collected until {date(entry.expires)}
-                  </span>
-                </div>
-                <div className={styles.histStats}>
-                  {entry.skills.map((skill) => (
-                    <span
-                      key={skill}
-                      className={`${styles.chip} ${styles.skill}`}
-                    >
-                      {skillLabel(skill)}
+        <>
+          <div className="fm-card">
+            {entries.map((entry) => {
+              const records = entry.progress.reduce((sum, row) => sum + row.count, 0);
+              const sources = entry.progress.map((row) => sourceName(row.source));
+              const gaps = [...new Set(entry.progress.flatMap((row) => row.gaps))];
+              return (
+                <div key={entry.batch_id} className="fm-rowitem">
+                  <div className="fm-rowmain">
+                    <span className="fm-rowtitle">Collection · {date(entry.created)}</span>
+                    <span className="fm-rowspec">
+                      <span>{sources.length ? sources.join(", ") : "No sources"}</span>
+                      <span className="dot">·</span>
+                      <span>{records} records</span>
+                      {entry.skills.length > 0 ? (
+                        <>
+                          <span className="dot">·</span>
+                          <span>{entry.skills.map(skillLabel).join(", ")}</span>
+                        </>
+                      ) : null}
+                      {gaps.length > 0 ? (
+                        <>
+                          <span className="dot">·</span>
+                          <span>{gaps.map(gapLabel).join(", ")}</span>
+                        </>
+                      ) : null}
+                      <span className="dot">·</span>
+                      <span>kept until {date(entry.expires)}</span>
                     </span>
-                  ))}
-                  {gaps.map((gap) => (
-                    <span key={gap} className={styles.chip}>
-                      {gapLabel(gap)}
-                    </span>
-                  ))}
-                </div>
-                <div className={styles.histActions}>
-                  {entry.analysis_id ? (
-                    <>
+                  </div>
+                  <div className="fm-rowend">
+                    <Status value={entry.disposition ?? entry.status} />
+                    {entry.disposition && entry.status !== "complete" ? (
+                      <Status value={entry.status} />
+                    ) : null}
+                    {entry.analysis_id ? (
                       <button
-                        className="button secondary"
+                        type="button"
+                        className="fm-btn secondary sm"
                         onClick={() => onDetail(entry.analysis_id!)}
                       >
-                        <FileSearch aria-hidden="true" />
-                        View evidence
+                        Open report
                       </button>
-                      <button
-                        className="button"
-                        onClick={() => onShare(entry.analysis_id!)}
-                      >
-                        <Share2 aria-hidden="true" />
-                        Choose skills to share
-                      </button>
-                    </>
-                  ) : (
-                    <span className={styles.sectionNote}>
-                      No analysis yet — collection has not finished.
-                    </span>
-                  )}
-                  <button
-                    className="button secondary"
-                    style={{ marginLeft: "auto" }}
-                    onClick={() => setConfirm(entry.scope_id)}
-                  >
-                    <Trash2 aria-hidden="true" />
-                    Withdraw collection
-                  </button>
+                    ) : (
+                      <span className="fm-inline-name">No report yet</span>
+                    )}
+                    <button
+                      type="button"
+                      className="fm-btn ghost sm"
+                      onClick={() => setConfirm(entry.scope_id)}
+                    >
+                      Withdraw
+                    </button>
+                  </div>
                 </div>
-              </li>
-            );
-          })}
-        </ul>
+              );
+            })}
+          </div>
+          <p className="fm-note" style={{ marginTop: 12 }}>
+            Withdrawing deletes the collection and its proof cards. Downloaded copies can’t be
+            recalled.
+          </p>
+        </>
       )}
 
       {confirm ? (
         <Dialog title="Withdraw collection?" close={() => setConfirm(null)}>
           <p>
-            This deletes every record collected for this scope and any shares
-            issued from it. Recipients who already saw a share keep their copy.
-            This cannot be undone.
+            This deletes every record collected for this scope and any proof cards issued from it.
+            Recipients who already saw a share keep their copy. This cannot be undone.
           </p>
-          <div className={styles.evActions}>
+          <div className="row" style={{ marginTop: 12 }}>
             <button
               className="button"
               onClick={() => {
@@ -2032,14 +2088,15 @@ function HistoryView({
 
 export default function Evidence({
   user,
-  onSelect,
-  refresh,
+  view,
+  navigate,
+  onShare,
 }: {
   user: User;
-  onSelect: (analysisId: string | null) => void;
-  refresh: () => void;
+  view: View;
+  navigate: (view: View) => void;
+  onShare: (analysisId: string) => void;
 }) {
-  const [view, setView] = useState<View>({ name: "history" });
   const history = useRead<HistoryEntry[]>("/analyses");
   const {
     run: withdrawRun,
@@ -2050,8 +2107,6 @@ export default function Evidence({
   const withdraw = (scopeId: string) =>
     withdrawRun(async () => {
       await api(`/collection/scopes/${scopeId}`, {}, "DELETE");
-      onSelect(null);
-      refresh();
       history.refresh();
     });
 
@@ -2059,8 +2114,8 @@ export default function Evidence({
     return (
       <CollectView
         user={user}
-        onBack={() => setView({ name: "history" })}
-        onStarted={(batchId) => setView({ name: "progress", batchId })}
+        onBack={() => navigate({ name: "history" })}
+        onStarted={(batchId) => navigate({ name: "progress", batchId })}
       />
     );
   }
@@ -2069,13 +2124,10 @@ export default function Evidence({
     return (
       <ProgressView
         batchId={view.batchId}
-        onBack={() => setView({ name: "history" })}
+        onBack={() => navigate({ name: "history" })}
         onDone={(analysisId) => {
           history.refresh();
-          refresh();
-          setView(
-            analysisId ? { name: "detail", analysisId } : { name: "history" },
-          );
+          navigate(analysisId ? { name: "detail", analysisId } : { name: "history" });
         }}
       />
     );
@@ -2085,8 +2137,8 @@ export default function Evidence({
     return (
       <DetailView
         analysisId={view.analysisId}
-        onBack={() => setView({ name: "history" })}
-        onShare={() => onSelect(view.analysisId)}
+        onBack={() => navigate({ name: "history" })}
+        onShare={() => onShare(view.analysisId)}
       />
     );
   }
@@ -2097,9 +2149,9 @@ export default function Evidence({
         entries={history.data}
         error={history.error}
         reload={history.refresh}
-        onCollect={() => setView({ name: "collect" })}
-        onDetail={(analysisId) => setView({ name: "detail", analysisId })}
-        onShare={onSelect}
+        onCollect={() => navigate({ name: "collect" })}
+        onDetail={(analysisId) => navigate({ name: "detail", analysisId })}
+        onShare={onShare}
         onWithdraw={withdraw}
       />
       {withdrawError ? <Notice error={withdrawError} /> : null}

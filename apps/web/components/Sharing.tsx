@@ -35,7 +35,7 @@ function Summary({ projection: p }: { projection: Projection }) {
             : p.organization + ' · ' + p.role + ' · v' + p.version}
         </strong>
       </p>
-      <p>
+      <p className="fm-note">
         {p.synthetic ? 'Synthetic evidence' : 'Collected evidence'} ·{' '}
         {p.partial ? 'Partial coverage' : 'Collection complete'} ·{' '}
         <Status value={p.status} />
@@ -46,15 +46,13 @@ function Summary({ projection: p }: { projection: Projection }) {
             {label(s.skill)} · level {s.level} · {s.basis} ·{' '}
             {s.independent_count} independent units
             <br />
-            {s.sources
-              .map((t) =>
-                [
-                  sourceName(t.source),
-                  label(t.stream),
-                  label(t.authority),
-                ].join(' / '),
-              )
-              .join(', ')}
+            <span className="fm-note">
+              {s.sources
+                .map((t) =>
+                  [sourceName(t.source), label(t.stream), label(t.authority)].join(' / '),
+                )
+                .join(', ')}
+            </span>
           </li>
         ))}
       </ul>
@@ -74,7 +72,7 @@ function Summary({ projection: p }: { projection: Projection }) {
             </p>
           )}
           {a.rows.map((row) => (
-            <p key={row.skill}>
+            <p key={row.skill} className="fm-note">
               {label(row.skill)} · {row.required ? 'Required' : 'Optional'} ·
               Target {row.target} · Weight {row.weight}% ·{' '}
               {row.points === null ? 'Unknown' : row.points + ' points'}
@@ -82,12 +80,14 @@ function Summary({ projection: p }: { projection: Projection }) {
           ))}
         </>
       )}
-      <p>Expires {time(new Date(p.expires * 1000).toISOString())}</p>
+      <p className="fm-note">
+        Expires {time(new Date(p.expires * 1000).toISOString())}
+      </p>
     </>
   )
 }
 
-function Share({
+export function ShareDialog({
   id,
   applications,
   close,
@@ -114,14 +114,15 @@ function Share({
     run(async () => {
       if (!preview) return
       const holder_public_jwk = await createHolder(preview.preview_id)
-      const result = await api<
-        Card & { disclosures: Record<string, string>; reused?: boolean }
-      >('/cards', {
-        preview_id: preview.preview_id,
-        digest: preview.digest,
-        holder_public_jwk,
-        identity: hidden,
-      })
+      const result = await api<Card & { disclosures: Record<string, string>; reused?: boolean }>(
+        '/cards',
+        {
+          preview_id: preview.preview_id,
+          digest: preview.digest,
+          holder_public_jwk,
+          identity: hidden,
+        },
+      )
       if (Object.keys(hidden).length) {
         try {
           if (result.reused) throw new Error()
@@ -133,15 +134,11 @@ function Share({
           return
         }
       }
-      issued(
-        recipient
-          ? 'Shared with the selected employer.'
-          : 'Public link created. Find it under Active shares.',
-      )
+      issued(recipient ? 'Shared with the selected employer.' : 'Public link created.')
     })
   return (
     <Dialog
-      title={preview ? 'Confirm your share' : 'Choose skills to share'}
+      title={preview ? 'Confirm your share' : 'Share a proof card'}
       close={() => {
         if (!busy) close()
       }}
@@ -154,20 +151,19 @@ function Share({
           {recipient && (
             <>
               <p>
-                Skill search {search ? 'on' : 'off'} · Cohort analytics{' '}
-                {cohort ? 'on' : 'off'}. This replaces any previous share for
-                this application.
+                Skill search {search ? 'on' : 'off'} · Cohort analytics {cohort ? 'on' : 'off'}.
+                This replaces any previous share for this application.
               </p>
               {Object.keys(hidden).length > 0 && (
                 <p>
-                  The employer can request {Object.keys(hidden).join(' and ')}.
-                  Values stay hidden until you approve a request on this device.
+                  The employer can request {Object.keys(hidden).join(' and ')}. Values stay hidden
+                  until you approve a request on this device.
                 </p>
               )}
             </>
           )}
-          <p>
-            Recipients can save a copy. Revocation ends future online access.
+          <p className="fm-note">
+            Recipients can save a copy. Revoking ends future online access.
           </p>
           <div className="row">
             <button className="button" disabled={busy} onClick={publish}>
@@ -223,10 +219,7 @@ function Share({
                 ))}
               </div>
             ) : (
-              <p>
-                Evidence marked {label(data.report.disposition)}. Only its
-                status can be shared.
-              </p>
+              <p>Evidence marked {label(data.report.disposition)}. Only its status can be shared.</p>
             )}
             <label>
               Audience
@@ -276,10 +269,9 @@ function Share({
                   />
                   Include in cohort analytics
                 </label>
-                <p>
-                  Optional self-reported fields go to the issuer for signing.
-                  Your encrypted wallet stays in this browser. Clearing it
-                  requires reissuing the card.
+                <p className="fm-note">
+                  Optional self-reported fields go to the issuer for signing. Your encrypted
+                  wallet stays in this browser; clearing it requires reissuing the card.
                 </p>
                 {(['name', 'college'] as const).map((key) => (
                   <label key={key}>
@@ -288,18 +280,13 @@ function Share({
                       autoComplete="off"
                       maxLength={120}
                       value={identity[key]}
-                      onChange={(e) =>
-                        setIdentity({ ...identity, [key]: e.target.value })
-                      }
+                      onChange={(e) => setIdentity({ ...identity, [key]: e.target.value })}
                     />
                   </label>
                 ))}
               </div>
             )}
-            <button
-              className="button"
-              disabled={data.report.disposition === 'clear' && !skills.length}
-            >
+            <button className="button" disabled={data.report.disposition === 'clear' && !skills.length}>
               Preview card
             </button>
           </fieldset>
@@ -328,13 +315,7 @@ function Request({
       const challenge = await api<Challenge>(path + '/challenge', { fields })
       let presentation: string
       try {
-        presentation = await present(
-          card.id,
-          card.token,
-          fields,
-          challenge.audience,
-          challenge.nonce,
-        )
+        presentation = await present(card.id, card.token, fields, challenge.audience, challenge.nonce)
       } catch {
         setError(
           'Open the browser used to issue this card. If the wallet was cleared, revoke and reissue the card.',
@@ -346,46 +327,45 @@ function Request({
     })
   }
   return (
-    <section className="panel">
-      <h2>
+    <div className="fm-card pad" style={{ marginBottom: 14 }}>
+      <h3 className="card-title">
         {r.organization} · {r.role}
-      </h2>
-      <p>
+      </h3>
+      <p className="fm-note">
         {label(r.purpose)} · {label(r.status)} until {time(r.expires)}
       </p>
       {pending ? (
         <>
-          <p>
-            Choose the fields this employer may see for up to 24 hours. They can
-            copy what they see.
+          <p className="note" style={{ marginTop: 8 }}>
+            Choose the fields this employer may see for up to 24 hours. They can copy what they see.
           </p>
-          {r.fields.map((field) => (
-            <label key={field} className="check">
-              <input
-                type="checkbox"
-                disabled={busy}
-                checked={fields.includes(field)}
-                onChange={() => setFields(toggle(fields, field))}
-              />
-              {label(field)}
-            </label>
-          ))}
+          <div style={{ marginTop: 8 }}>
+            {r.fields.map((field) => (
+              <label key={field} className="fm-checkline" style={{ padding: '4px 0' }}>
+                <input
+                  type="checkbox"
+                  disabled={busy}
+                  checked={fields.includes(field)}
+                  onChange={() => setFields(toggle(fields, field))}
+                />
+                <span>{label(field)}</span>
+              </label>
+            ))}
+          </div>
         </>
       ) : (
-        <p>Shared fields · {r.fields.map(label).join(', ')}</p>
+        <p className="note" style={{ marginTop: 8 }}>
+          Shared fields · {r.fields.map(label).join(', ')}
+        </p>
       )}
-      <div className="row">
+      <div className="fm-inline-actions">
         {pending && (
-          <button
-            className="button"
-            onClick={approve}
-            disabled={!fields.length || busy}
-          >
+          <button className="fm-btn primary sm" onClick={approve} disabled={!fields.length || busy}>
             Approve selected fields
           </button>
         )}
         <button
-          className="secondary"
+          className="fm-btn secondary sm"
           disabled={busy}
           onClick={() =>
             run(async () => {
@@ -398,7 +378,7 @@ function Request({
         </button>
       </div>
       <Notice error={error} />
-    </section>
+    </div>
   )
 }
 
@@ -418,15 +398,18 @@ export default function Sharing({
   const { busy, run, error } = useTask()
   const [message, setMessage] = useState('')
   const [revoking, setRevoking] = useState<Card>()
+  const [details, setDetails] = useState<Card>()
   function reload() {
     cards.refresh()
     requests.refresh()
     refresh()
   }
+  const now = Date.now()
+  const activeCount = cards.data?.filter((card) => new Date(card.expires).getTime() > now).length ?? 0
   return (
     <>
       {id && (
-        <Share
+        <ShareDialog
           key={id}
           id={id}
           applications={applications}
@@ -438,73 +421,132 @@ export default function Sharing({
           }}
         />
       )}
-      {message && <p role="status">{message}</p>}
-      <Notice error={cards.error || requests.error || error} />
-      {requests.data?.map((request) => {
-        const card = cards.data?.find((item) => item.id === request.card_id)
-        return card ? (
-          <Request
-            key={request.id}
-            card={card}
-            request={request}
-            refresh={reload}
-          />
-        ) : null
-      })}
-      {!!cards.data?.length && (
-        <section className="panel">
-          <h2>Active shares</h2>
-          {cards.data.map((card) => {
-            const url = '/verify/' + card.handle
-            return (
-              <div className="panelActions" key={card.id}>
-                {card.application_id ? (
-                  <strong>
-                    {card.projection.organization} · {card.projection.role}
-                  </strong>
-                ) : (
-                  <>
-                    <a href={url}>Verify public card</a>
-                    <CopyButton value={location.origin + url} />
-                  </>
-                )}
-                <span>
-                  {card.projection.skills
-                    .map((s) => label(s.skill))
-                    .join(', ') || label(card.projection.status)}{' '}
-                  · until {time(card.expires)}
-                </span>
-                <button className="secondary" onClick={() => setRevoking(card)}>
-                  Revoke share
-                </button>
-              </div>
-            )
-          })}
-        </section>
-      )}
-      {revoking && (
-        <Dialog
-          title="End access to this card?"
-          close={() => setRevoking(undefined)}
-        >
-          <p>
-            This ends online access and any identity grants. Copies already
-            saved remain with recipients.
+      <section className="fm-section" aria-labelledby="proof-cards-title">
+        <div className="fm-section-head">
+          <h2 id="proof-cards-title">
+            Proof cards {cards.data ? <span className="fm-count">{activeCount} active</span> : null}
+          </h2>
+        </div>
+        {message ? (
+          <p role="status" className="note" style={{ marginBottom: 8 }}>
+            {message}
           </p>
-          <button
-            className="button"
-            disabled={busy}
-            onClick={() =>
-              run(async () => {
-                await api('/cards/' + revoking.id, undefined, 'DELETE')
-                setRevoking(undefined)
-                setMessage('Share revoked.')
-                reload()
-              })
-            }
-          >
-            Confirm revocation
+        ) : null}
+        <Notice error={cards.error || requests.error || error} />
+
+        {requests.data?.map((request) => {
+          const card = cards.data?.find((item) => item.id === request.card_id)
+          return card ? (
+            <Request key={request.id} card={card} request={request} refresh={reload} />
+          ) : null
+        })}
+
+        {cards.error ? (
+          <button className="fm-btn secondary sm" onClick={cards.refresh}>
+            Retry cards
           </button>
+        ) : cards.data === undefined ? (
+          <Loading />
+        ) : cards.data.length === 0 ? (
+          <div className="fm-card pad">
+            <p className="note">
+              No proof cards yet. Open an evidence report and choose Share a proof card.
+            </p>
+          </div>
+        ) : (
+          <div className="fm-card">
+            {cards.data.map((card) => {
+              const url = '/verify/' + card.handle
+              const expired = new Date(card.expires).getTime() <= now
+              const skills = card.projection.skills.map((s) => label(s.skill)).join(', ')
+              return (
+                <div className="fm-rowitem" key={card.id}>
+                  <div className="fm-rowmain">
+                    <span className="fm-rowtitle">
+                      {card.application_id
+                        ? `${card.projection.role} · ${card.projection.organization}`
+                        : 'Public blind link'}
+                    </span>
+                    <span className="fm-rowspec">
+                      <span>
+                        {card.application_id
+                          ? `Shared ${new Date(card.created).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })}`
+                          : 'Anyone with the link'}
+                      </span>
+                      <span className="dot">·</span>
+                      <span>{skills || label(card.projection.status)}</span>
+                      <span className="dot">·</span>
+                      <span>until {time(card.expires)}</span>
+                    </span>
+                  </div>
+                  <div className="fm-rowend">
+                    <Status value={expired ? 'expired' : 'active'} />
+                    <a className="fm-btn secondary sm" href={url} target="_blank" rel="noreferrer">
+                      Open link
+                    </a>
+                    <button type="button" className="fm-btn ghost sm" onClick={() => setDetails(card)}>
+                      Details
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </section>
+
+      {details && (
+        <Dialog title="Proof card details" close={() => setDetails(undefined)}>
+          <div className="stack">
+            <Summary projection={details.projection} />
+            <div className="row">
+              <CopyButton value={location.origin + '/verify/' + details.handle} text="Copy link" />
+              <a className="secondary" href={'/verify/' + details.handle} target="_blank" rel="noreferrer">
+                Open link
+              </a>
+            </div>
+            <div>
+              <button
+                type="button"
+                className="secondary"
+                disabled={busy}
+                onClick={() => {
+                  setRevoking(details)
+                  setDetails(undefined)
+                }}
+              >
+                Revoke share
+              </button>
+            </div>
+          </div>
+        </Dialog>
+      )}
+
+      {revoking && (
+        <Dialog title="End access to this card?" close={() => setRevoking(undefined)}>
+          <p>
+            This ends online access and any identity grants. Copies already saved remain with
+            recipients.
+          </p>
+          <div className="row" style={{ marginTop: 12 }}>
+            <button
+              className="button"
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  await api('/cards/' + revoking.id, undefined, 'DELETE')
+                  setRevoking(undefined)
+                  setMessage('Share revoked.')
+                  reload()
+                })
+              }
+            >
+              Confirm revocation
+            </button>
+            <button className="secondary" disabled={busy} onClick={() => setRevoking(undefined)}>
+              Keep card
+            </button>
+          </div>
         </Dialog>
       )}
     </>
