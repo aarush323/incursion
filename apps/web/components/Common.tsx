@@ -45,7 +45,7 @@ export function CopyButton({value,text='Copy link'}:{value:string;text?:string})
 }
 export function Dialog({title,close,children}:{title:string;close:()=>void;children:React.ReactNode}){
  const ref=useRef<HTMLDialogElement>(null)
- useEffect(()=>{const d=ref.current!;d.showModal();return()=>d.close()},[])
+ useEffect(()=>{const d=ref.current!;if(!d.open)d.showModal();return()=>{if(d.isConnected&&d.open)d.close()}},[])
  return <dialog ref={ref} aria-label={title} onCancel={close}><header className="dialogHead"><h2>{title}</h2><button className="icon" aria-label="Close" onClick={close}><X/></button></header><div className="dialogBody">{children}</div></dialog>
 }
 export function Meter({level}:{level:number|null}){

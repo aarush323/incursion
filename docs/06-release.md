@@ -1,6 +1,6 @@
 # 06 · Evaluation, delivery and release contract
 
-The synthetic competition journey, local stack, default-on Jev and OpenRouter reasoning stages and deterministic evaluation harness are implemented. Live connector verification is partial and recorded below. This document is the acceptance checklist and status record; it is not evidence that unlisted checks passed. [AGENTS](../AGENTS.md) is binding. The orchestrator owns integration, browser inspection, accessibility, mobile/desktop verification and the final test report. A delegated report, screenshot or isolated unit suite is not release evidence by itself. Never invent test results.
+The synthetic competition journey, local stack, default-on Jev and OpenRouter reasoning stages and deterministic evaluation harness are implemented. Live connector verification was re-run on 2026-12-29 (see `logs/live-connectors-and-inference-2026-12-29.md`) and is recorded below. Configured-key live inference was exercised on the same date: Jev relevance decision, Jev JD priority, OpenRouter decision, OpenRouter JD priority and one cited reviewer brief all returned HTTP 200 and validated; the brief needed one internal retry after a verdict validation rejection. This is a provider smoke test, not a full consent-to-summary browser evidence run. This document is the acceptance checklist and status record; it is not evidence that unlisted checks passed. [AGENTS](../AGENTS.md) is binding. The orchestrator owns integration, browser inspection, accessibility, mobile/desktop verification and the final test report. A delegated report, screenshot or isolated unit suite is not release evidence by itself. Never invent test results.
 
 ## Live connector status
 
@@ -8,12 +8,13 @@ Live connectors are reported separately from synthetic competition fixtures. **V
 
 | Connector | Status | Scope and limitation |
 | --- | --- | --- |
-| PyPI | Verified live | Release metadata and provenance/integrity reads exercised for live packages. Limitation: public package metadata only. |
-| Hugging Face | Verified live | Repository metadata, commit history and evaluation-result reads exercised. Weights and datasets are not downloaded; self-reported metrics remain limited. |
-| GitHub | Blocked before full check/review verification | Live reads hit API rate limiting before full check/review verification. Those fields remain untested and the connector is unfinished. |
-| Codeforces | Offline-tested | Scripted transport and normalization tests only; no verified live read recorded. |
-| AtCoder | Offline-tested | Scripted transport and normalization tests only; no verified live read recorded. |
-| Kaggle | Offline-tested | Scripted transport and normalization tests only; no verified live read recorded. |
+| PyPI | Verified live | Release metadata and provenance/integrity reads exercised for live packages (`pydantic`, 60-day window). Limitation: public package metadata only. |
+| Hugging Face | Verified live | Repository metadata, commit history and evaluation-result reads exercised (`prajjwal1/bert-tiny`). Weights and datasets are not downloaded; self-reported metrics remain limited. |
+| GitHub | Verified live (2026-12-29) | Unauthenticated public reads for `pallets/click` (7-day window): 88 observations across projects, commits, changes and checks; `analyze()` accepted all 88. Limitation: public data only and unauthenticated rate limits can still interrupt longer windows. |
+| GitLab | Verified live (2026-12-29) | Unauthenticated public reads for `gitlab-org/gitlab-shell` (30-day window): 258 observations across projects, commits, changes and checks; gap `missing_field` recorded. Limitation: public data only. |
+| Codeforces | Verified live (2026-12-29) | Public handle `tourist`, 60-day window: 17 observations from ratings and submissions. Limitation: public handles only. |
+| AtCoder | Verified live (2026-12-29) | Public user `tourist`, 30-day mirror window: 3 submission observations. Limitation: mirror data only. |
+| Kaggle | Blocked | Unauthenticated read returns an honest `denied` gap (0 observations). Requires `FIELDMARK_KAGGLE_TOKEN`; the connector remains unfinished until a credentials-configured live read is recorded. |
 | Rings | Synthetic-only | Sponsor export format has not arrived. Competition mode replays generated Rings sessions; live mode reports unsupported until the format arrives. |
 
 Unlisted adapters remain untested and make no live claim. For each verified or blocked attempt, retain sanitized evidence with test environment, UTC date, access method, streams, upstream date, requested and observed window, checked fields, observed normalization and limitations. Never record tokens, cookies, authorization headers, PII or raw provider payloads. Update this table when the orchestrator records a status change.
