@@ -18,6 +18,17 @@ const ACCOUNT_NAME: Record<User['kind'], string> = {
 
 export type NavItem = {href: string; label: string; current?: boolean}
 
+export function roleNav(kind: User['kind'], current?: string): NavItem[] {
+  if (kind === 'candidate') {
+    return [
+      {href: '/passport', label: 'Home', current: current === 'home'},
+      {href: '/passport/evidence', label: 'Evidence', current: current === 'evidence'},
+    ]
+  }
+  if (kind === 'manager') return [{href: '/work/roles', label: 'Roles', current: true}]
+  return [{href: '/work/reviews', label: 'Reviews', current: true}]
+}
+
 export function AppShell({
   user,
   context,

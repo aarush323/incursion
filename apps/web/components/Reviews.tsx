@@ -8,7 +8,7 @@ import {Loading, Notice, Status} from './Common'
 import {BriefView, findingArea, findingTitle} from './Brief'
 import type {BriefData} from './Brief'
 import Scoreboard from './Scoreboard'
-import {AppShell} from './Shell'
+import {AppShell, roleNav} from './Shell'
 
 type ReviewNode = {id: string; kind: string; label: string}
 type ReviewFinding = Finding & {rule?: string; uncertainty?: string}
@@ -437,7 +437,7 @@ export default function Reviews({user}: {user: User}) {
     <AppShell
       user={user}
       context="Review desk"
-      nav={[{href: '/work/reviews', label: 'Reviews', current: true}]}
+      nav={roleNav('reviewer')}
     >
       <div className="fm-page-head">
         <div>
