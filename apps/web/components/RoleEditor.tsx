@@ -1105,33 +1105,6 @@ export default function RoleEditor({ onPublish, onExtract }: RoleEditorProps) {
                     <li key={row.skill} className={styles.reRow}>
                       <div className={styles.reRowSkill}>
                         <span className={styles.reSkillLabel}>{label}</span>
-                        {hasSuggestion && (
-                          <span className={styles.rePriorityGroup}>
-                            {chosenPriority === null && (
-                              <span
-                                className={styles.rePriorityChip}
-                                data-priority="unclear"
-                              >
-                                Unclear: choose a priority
-                              </span>
-                            )}
-                            {PRIORITY_OPTIONS.map((option) => (
-                              <button
-                                key={option.value}
-                                type="button"
-                                className={styles.rePriorityOption}
-                                data-priority={option.value}
-                                aria-pressed={chosenPriority === option.value}
-                                aria-label={`Set ${label} priority to ${option.label}`}
-                                onClick={() =>
-                                  choosePriority(row.skill, option.value)
-                                }
-                              >
-                                {option.label}
-                              </button>
-                            ))}
-                          </span>
-                        )}
                         {row.locked && (
                           <span className={styles.reLockBadge}>
                             <Lock size={11} aria-hidden="true" /> Locked
@@ -1229,6 +1202,36 @@ export default function RoleEditor({ onPublish, onExtract }: RoleEditorProps) {
                         <Trash2 size={15} aria-hidden="true" />
                         <span className={styles.reIconText}>Remove</span>
                       </button>
+                      {hasSuggestion && (
+                        <div className={styles.rePriorityGroup}>
+                          <span className={styles.rePriorityTag}>
+                            Priority
+                          </span>
+                          {chosenPriority === null && (
+                            <span
+                              className={styles.rePriorityChip}
+                              data-priority="unclear"
+                            >
+                              Unclear: choose one
+                            </span>
+                          )}
+                          {PRIORITY_OPTIONS.map((option) => (
+                            <button
+                              key={option.value}
+                              type="button"
+                              className={styles.rePriorityOption}
+                              data-priority={option.value}
+                              aria-pressed={chosenPriority === option.value}
+                              aria-label={`Set ${label} priority to ${option.label}`}
+                              onClick={() =>
+                                choosePriority(row.skill, option.value)
+                              }
+                            >
+                              {option.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                       {weightError !== undefined && (
                         <p
                           id={`re-weight-error-${i}`}
