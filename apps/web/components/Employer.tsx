@@ -6,7 +6,7 @@ import {ArrowLeft, ArrowRight, Plus} from 'lucide-react'
 import {alias, api, date, explain, label, useRead, useTask} from '../lib/api'
 import type {Entry, Role, User} from '../lib/types'
 import {CopyButton, Loading, Notice, Status} from './Common'
-import {AppShell} from './Shell'
+import {AppShell, roleNav} from './Shell'
 import RoleEditor, {type Requirement} from './RoleEditor'
 import ApplicationDetail from './ApplicationDetail'
 import {
@@ -40,7 +40,7 @@ function employerShell(user: User, children: React.ReactNode) {
     <AppShell
       user={user}
       context="Hiring console"
-      nav={[{href: '/work/roles', label: 'Roles', current: true}]}
+      nav={roleNav('manager')}
     >
       {children}
     </AppShell>

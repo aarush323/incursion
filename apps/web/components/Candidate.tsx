@@ -3,7 +3,7 @@
 import Evidence, { type View } from './Evidence'
 import Sharing, { ShareDialog } from './Sharing'
 import FeedbackInbox from './FeedbackInbox'
-import { AppShell } from './Shell'
+import { AppShell, roleNav } from './Shell'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
@@ -24,11 +24,6 @@ type AnalysisEntry = {
   skills: string[]
   progress: { source: string; count: number; gaps: string[] }[]
 }
-
-const candidateNav = (current: 'home' | 'evidence' | null) => [
-  { href: '/passport', label: 'Home', current: current === 'home' },
-  { href: '/passport/evidence', label: 'Evidence', current: current === 'evidence' },
-]
 
 function RequirementList({ role }: { role: Role }) {
   return (
@@ -106,7 +101,7 @@ function InviteView({ user }: { user: User }) {
   if (!hashRead) return null
 
   return (
-    <AppShell user={user} context="Candidate workspace" nav={candidateNav('home')}>
+    <AppShell user={user} context="Candidate workspace" nav={roleNav('candidate', 'home')}>
       <div className="fm-page-head">
         <div>
           <p className="eyebrow">Private hiring invitation</p>
@@ -232,7 +227,7 @@ function Home({
     })
 
   return (
-    <AppShell user={user} context="Candidate workspace" nav={candidateNav('home')}>
+    <AppShell user={user} context="Candidate workspace" nav={roleNav('candidate', 'home')}>
       <div className="fm-page-head">
         <div>
           <h1>Your work record</h1>
@@ -422,7 +417,7 @@ export default function Candidate({ user, path }: { user: User; path: string[] }
   }
 
   return (
-    <AppShell user={user} context="Candidate workspace" nav={candidateNav('evidence')}>
+    <AppShell user={user} context="Candidate workspace" nav={roleNav('candidate', 'evidence')}>
       <EvidenceWorkspace
         key={
           view.name === 'progress'

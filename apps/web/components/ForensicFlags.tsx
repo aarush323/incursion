@@ -107,6 +107,7 @@ function BurstEvidence({ matched }: { matched: ForensicEvent[] }) {
           <strong>{rows.medianGap !== null ? fmtGap(rows.medianGap) : "—"}</strong>
         </span>
       </div>
+      <div style={{ overflowX: "auto" }}>
       <table style={TABLE}>
         <thead>
           <tr>
@@ -138,6 +139,7 @@ function BurstEvidence({ matched }: { matched: ForensicEvent[] }) {
           })}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }
@@ -170,6 +172,7 @@ function DuplicateEvidence({ matched }: { matched: ForensicEvent[] }) {
           </span>
         ) : null}
       </div>
+      <div style={{ overflowX: "auto" }}>
       <table style={TABLE}>
         <thead>
           <tr>
@@ -201,6 +204,7 @@ function DuplicateEvidence({ matched }: { matched: ForensicEvent[] }) {
           })}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }
@@ -258,6 +262,7 @@ function GenericEvidence({ matched }: { matched: ForensicEvent[] }) {
         <span style={PROOF_LABEL}>Matched source records</span>
         <span style={PROOF_STAT}>{matched.length} observations</span>
       </div>
+      <div style={{ overflowX: "auto" }}>
       <table style={TABLE}>
         <thead>
           <tr>
@@ -276,6 +281,7 @@ function GenericEvidence({ matched }: { matched: ForensicEvent[] }) {
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }
