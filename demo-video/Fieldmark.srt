@@ -1,0 +1,161 @@
+1
+00:00:04,350 --> 00:00:05,416
+This is Fieldmark.
+
+2
+00:00:07,983 --> 00:00:13,149
+Three finalists. All three
+solved the OA and match your JD.
+
+3
+00:00:13,599 --> 00:00:16,639
+You have one interview slot
+left. Who gets the call?
+
+4
+00:00:17,350 --> 00:00:19,002
+Before you guess, let's rewind.
+
+5
+00:00:19,667 --> 00:00:26,498
+Fieldmark is a proof-of-work hiring engine that
+verifies real engineering skill behind every résumé.
+
+6
+00:00:27,167 --> 00:00:37,585
+It combines agentic code inspection, cross-platform OSINT, and our Jev decision
+model — connecting with GitHub, Codeforces, Hugging Face, and coding sessions.
+
+7
+00:00:38,283 --> 00:00:43,618
+And candidates stay in control. They choose
+exactly which accounts Fieldmark can inspect.
+
+8
+00:00:44,280 --> 00:00:47,972
+Now let's run those three identical
+finalists through Fieldmark.
+
+9
+00:00:48,650 --> 00:00:53,612
+Look at Candidate A. A test breaks, they track
+down the bug, edit the code, and rerun it.
+
+10
+00:00:53,862 --> 00:00:55,571
+It passes. Real debugging.
+
+11
+00:00:56,283 --> 00:01:04,007
+Candidate B logged 14 passes — but look right here:
+they claimed 10 minutes of work when actual activity lasted 6.
+
+12
+00:01:04,683 --> 00:01:12,013
+Could there be an honest reason? Maybe. So Fieldmark never
+auto-rejects — it routes the case to a human reviewer.
+
+13
+00:01:12,683 --> 00:01:17,032
+Candidate C looks like they shipped three
+separate pull requests. Look closer.
+
+14
+00:01:17,617 --> 00:01:21,989
+It's the exact same commit pushed three
+times, one minute apart. Flagged.
+
+15
+00:01:22,767 --> 00:01:27,826
+Identical on paper. One clear hire,
+one for human review, and one red flag.
+
+16
+00:01:28,680 --> 00:01:36,084
+And it goes beyond take-homes. On GitHub, a thousand green
+squares looks impressive — but what actually changed?
+
+17
+00:01:36,717 --> 00:01:41,995
+Our agent spots untouched forks, tiny commit
+bursts, and self-merged pull requests.
+
+18
+00:01:42,617 --> 00:01:46,371
+On Codeforces, it tracks how
+ratings move across contests.
+
+19
+00:01:46,983 --> 00:01:51,357
+A sudden jump isn't proof of cheating.
+It's a smart question for the interview.
+
+20
+00:01:52,113 --> 00:01:56,233
+All your connected sources combine
+into one clear evidence report.
+
+21
+00:01:56,850 --> 00:02:02,558
+Paste your job description, and our Jev model maps
+verified work directly to the skills you need.
+
+22
+00:02:03,183 --> 00:02:07,853
+Every point traces back to real code.
+Fixed rules, zero black box.
+
+23
+00:02:08,613 --> 00:02:12,447
+Every candidate gets a signed
+proof card, in English or Hindi.
+
+24
+00:02:13,083 --> 00:02:17,503
+Your browser verifies it in a second:
+who issued it, and that nothing changed.
+
+25
+00:02:18,117 --> 00:02:19,069
+Change one byte.
+
+26
+00:02:19,913 --> 00:02:20,674
+Rejected.
+
+27
+00:02:21,783 --> 00:02:25,724
+The signature proves integrity.
+The linked evidence proves the work.
+
+28
+00:02:26,447 --> 00:02:30,103
+Search by skill, not pedigree.
+Name and college stay hidden.
+
+29
+00:02:30,750 --> 00:02:36,625
+Candidates unlock identity only for the team
+they choose. Summit sees it. Nobody else.
+
+30
+00:02:37,250 --> 00:02:39,019
+And they revoke access in one click.
+
+31
+00:02:40,583 --> 00:02:42,066
+So, who gets the interview?
+
+32
+00:02:42,516 --> 00:02:45,644
+Candidate A. I want to hear
+how they fixed that bug.
+
+33
+00:02:46,500 --> 00:02:48,700
+And I still don't know
+where they went to college.
+
+34
+00:02:49,583 --> 00:02:51,438
+Fieldmark. Let the work go first.
