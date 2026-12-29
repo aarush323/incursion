@@ -311,6 +311,71 @@ class TestExtract(unittest.TestCase):
         self.assertEqual(jd[clause["clause_start"] : clause["clause_end"]], "Required: debugging skills")
 
 
+class TestRoleFamilyAliases(unittest.TestCase):
+    CASES = {
+        "frontend": (
+            "Frontend Engineer with React, TypeScript and CSS. You will debug browser "
+            "issues, run accessibility testing, maintain our design system, and deploy "
+            "with Vercel.",
+            {"backend_delivery", "debugging", "automated_testing", "reproducibility", "release_engineering"},
+        ),
+        "mobile": (
+            "Build Android and iOS apps with Kotlin and Swift. Add mobile testing with "
+            "Appium and crash reporting, then manage app store releases.",
+            {"backend_delivery", "automated_testing", "debugging", "release_engineering"},
+        ),
+        "data": (
+            "Design data pipelines with Kafka and Airflow, model warehouses in Snowflake "
+            "and dbt, and ensure data quality and data lineage.",
+            {"backend_delivery", "sql", "debugging", "reproducibility"},
+        ),
+        "qa": (
+            "QA Engineer responsible for manual testing, regression testing, test "
+            "automation frameworks, bug triage and release validation with Cypress and JMeter.",
+            {"automated_testing", "debugging", "release_engineering"},
+        ),
+        "security": (
+            "Security Engineer to perform penetration testing, threat detection, secure "
+            "coding and risk assessments. Maintain compliance with SOC 2 and manage "
+            "vulnerability remediation.",
+            {"automated_testing", "debugging", "backend_delivery", "reproducibility", "release_engineering"},
+        ),
+        "embedded": (
+            "Embedded engineer to develop firmware with C++ and RTOS, debug hardware "
+            "bring-up, run hardware-in-the-loop testing and manage bill of materials.",
+            {"backend_delivery", "debugging", "automated_testing", "reproducibility"},
+        ),
+        "full_stack": (
+            "Full-stack engineer with Java, Spring Boot, GraphQL, PostgreSQL, Redis, "
+            "Docker, Kubernetes, CI/CD and agile teamwork.",
+            {"backend_delivery", "sql", "caching", "release_engineering", "collaboration"},
+        ),
+        "systems": (
+            "Systems Engineer to design, deploy, maintain, and optimize reliable IT "
+            "infrastructure and cloud environments while collaborating with developers. "
+            "Monitor systems, troubleshoot incidents, automate backups and maintain runbooks.",
+            {"debugging", "reproducibility", "collaboration", "release_engineering"},
+        ),
+    }
+
+    def test_role_families_map_onto_canonical_skills(self):
+        for family, (jd, expected) in self.CASES.items():
+            with self.subTest(family=family):
+                rows = extract(jd)
+                skills = {row["skill"] for row in rows}
+                self.assertTrue(
+                    expected <= skills,
+                    f"{family}: missing {sorted(expected - skills)} in {sorted(skills)}",
+                )
+                self.assertTrue(skills <= set(CANONICAL_SKILLS))
+                self.assertEqual(sum(row["weight"] for row in rows), 100)
+
+    def test_every_alias_targets_a_canonical_skill(self):
+        from scoring.taxonomy import ALIASES
+
+        self.assertTrue(set(ALIASES.values()) <= set(CANONICAL_SKILLS))
+
+
 class TestWeights(unittest.TestCase):
     def test_no_locks(self):
         self.assertEqual(distribute([5, 3, 1], [None, None, None]), [55, 33, 12])
