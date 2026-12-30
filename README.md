@@ -1,16 +1,132 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<p align="center">
+  <img src="assets/icon.svg" width="84" height="84" alt="Fieldmark icon">
+</p>
 
-# incursion
+<h1 align="center">Fieldmark</h1>
 
-Created in [T3 Code](https://t3.codes).
+<p align="center">
+  <strong>Verified proof of work for hiring.</strong><br>
+  Turn real engineering activity into a tamper-evident, consent-first skill record.
+</p>
 
-## Local demo stack with realistic synthetic data
+<p align="center">
+  <a href="docs/rp4-architecture.md">Architecture</a> ·
+  <a href="docs/05-product.md">Product</a> ·
+  <a href="docs/04-trust.md">Trust model</a> ·
+  <a href="docs/06-release.md">Release status</a>
+</p>
+
+---
+
+## Why Fieldmark
+
+Hiring teams struggle to tell genuine engineering ability from padded résumés and
+manufactured activity, while candidates have to hand over personal data with no
+control over who sees it.
+
+Fieldmark solves both sides:
+
+- **For candidates** — connect real work (GitHub, GitLab, Codeforces, AtCoder,
+  Hugging Face, PyPI, and replayable Rings sessions), review the evidence
+  Fieldmark extracts, and share a **blind, signed skill card** without revealing
+  identity.
+- **For employers** — rank applicants on anchored, deterministic skill evidence,
+  work a review queue for ambiguous cases, and request identity disclosure only
+  through a candidate-approved, recipient-bound grant.
+- **For anyone verifying** — open a public `/verify/<handle>` link and check the
+  card's issuer signature, evidence limits and disclosed fields in seconds.
+
+Every score is computed by a deterministic scoring engine. Every card is a real
+[OWF SD-JWT](docs/04-trust.md) signed by an Ed25519 issuer key and bound to an EC
+P-256 holder key. AI is used only in clearly disclosed, allowlisted stages and
+can never make a hiring decision.
+
+## Highlights
+
+- **Consent-gated collection** — scoped, expiring authorizations for each source;
+  no provider read happens before approval, and withdrawal revokes access
+  synchronously.
+- **Evidence with integrity checks** — event graphs, deduplication, platform
+  attribution and findings for padded, scripted and copied work. Findings are
+  routed to human review, never auto-concluded.
+- **Deterministic skill matching** — versioned role rubrics, per-skill alignment,
+  coverage bounds and cutoff states; partial evidence stays partial.
+- **Tamper-evident credentials** — selective-disclosure JWTs with Ed25519 issuer
+  signatures, holder binding, expiry, revocation and recipient-bound reveals.
+- **Bilingual reports** — grounded English and Hindi summaries with citations and
+  limitations, plus accessible PDF export.
+- **Employer workspace** — pipeline decisions with reversible history, private
+  notes, candidate-visible feedback, cohort analytics with small-cohort
+  suppression, and a read-only assistant.
+- **Reviewer queue** — independent adjudication of conflicting evidence with a
+  recorded decision trail.
+- **Default-on AI where it helps** — Jev (`typesafe/jev-1.13`) for bounded
+  evidence-to-skill relevance, JD priority and triage routing; a configurable
+  OpenRouter reasoning model for grounded summaries and investigation notes.
+  Both are skipped explicitly when `OPENROUTER_API_KEY` is unconfigured.
+- **Deterministic evaluation harness** — seeded synthetic profiles, frozen rule
+  versions and reproducible coverage/accuracy/review metrics.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  R[Role & invitation] --> C[Candidate intake & consent]
+  W[Standalone passport] --> C
+  C --> A[Source adapters & Rings replay]
+  A --> D[Private immutable observations]
+  D --> G[Deterministic validation & evidence graph]
+  G --> J[Jev: relevance, priority, triage]
+  G --> L[OpenRouter reasoning: EN/HI summaries]
+  G --> V[Claims & deterministic scoring]
+  V --> H[Human review queue]
+  H --> P[Candidate disclosure preview]
+  P --> I[Signed blind SD-JWT card]
+  I --> T[Public integrity verification]
+  I --> E[Consenting employer view]
+  E --> Q[Identity request]
+  Q -->|candidate approves| B[Audience-bound presentation]
+```
+
+| Module | Responsibility |
+| --- | --- |
+| `apps/api/app/collection` | Provider adapters, consent scopes, synthetic Rings replay |
+| `apps/api/app/inference` | Jev decisions and OpenRouter reasoning with allowlists |
+| `apps/api/app/scoring` | Versioned rubrics, anchored matching, deterministic arithmetic |
+| `apps/api/app/trust` | Issuer keys, SD-JWT issuance, holder binding, verification |
+| `apps/api/app/employer.py` | Roles, pipeline stages, notes, feedback, analytics |
+| `apps/api/app/passports.py` | Candidate workspace, sharing, reveal grants |
+| `apps/api/app/collection/api.py`, `inference/brief.py` | Review queue and adjudication endpoints |
+| `apps/api/app/evaluation` | Synthetic generator, metrics, reproducible harness |
+| `apps/web` | Next.js candidate, employer, reviewer and public verification UI |
+
+For the full design, see [docs/rp4-architecture.md](docs/rp4-architecture.md) and
+the module contracts under [`docs/`](docs/).
+
+## Technology stack
+
+| Layer | Tools |
+| --- | --- |
+| **Frontend** | Next.js 16 (App Router), React 19, TypeScript, CSS Modules, Lucide |
+| **Backend** | FastAPI, Python 3.12, SQLAlchemy (async), Pydantic, LangGraph |
+| **Data** | PostgreSQL 18, row-level security on private evidence tables |
+| **Intelligence** | Jev decision engine + configurable OpenRouter reasoning model |
+| **Trust** | OWF SD-JWT, Ed25519 issuer signatures, EC P-256 holder binding |
+| **Infra** | Docker Compose, pnpm, uv, pytest, Playwright |
+
+## Quick start — local demo stack
 
 The fixture-mode stack can be seeded with realistic synthetic people, evidence,
 roles, applications, manager notes, feedback and public cards. Seeding goes
 through the real HTTP API and worker: real collection, deterministic scoring,
 SD-JWT signing, reveal verification and review-queue creation. Nothing is
 inserted as a canned analysis or verdict.
+
+### Prerequisites
+
+- Docker with Compose
+- Python 3.12 and `uv` (or the checked-in `apps/api/.venv`)
+- Node.js 20+ and `pnpm`
 
 ### 1. Start the stack
 
@@ -144,3 +260,85 @@ as `76.7–91.7` with cutoff state `incomplete`.
 - Collection scopes expire after 365 days. Reviewer adjudication is real
   product behaviour; resolving a review retires the old analysis/card, so
   re-run the seeder if you want fresh demo state afterwards.
+
+## Deployment
+
+The repository ships a root [`Dockerfile`](Dockerfile) for API deployment (for
+example on Render) and `compose.production.yaml` for a self-contained local
+production-style stack. Configuration is environment-driven — copy
+`.env.example` and set database credentials, `FIELD_SECRET`, `FIELD_ORIGIN` and,
+optionally, `OPENROUTER_API_KEY` / `OPENROUTER_MODEL`.
+
+```sh
+docker compose --env-file .local/stack.env -f compose.production.yaml up --build --wait
+# http://127.0.0.1:3047/login
+```
+
+## Live connectors
+
+Checked on 2026-12-29 (see [docs/06-release.md](docs/06-release.md)):
+
+| Connector | Status |
+| --- | --- |
+| GitHub, GitLab, Codeforces, AtCoder, Hugging Face, PyPI | Verified live (public data) |
+| Kaggle | Blocked — requires a configured token |
+| Rings | Synthetic replay until the sponsor export format is available |
+
+## Testing
+
+```sh
+# API unit and integration tests
+cd apps/api && .venv/bin/pytest
+
+# Web type check
+cd apps/web && pnpm check
+```
+
+The release acceptance journeys and evaluation harness are documented in
+[docs/06-release.md](docs/06-release.md) and `apps/api/app/evaluation/`.
+
+## Project structure
+
+```
+apps/
+  api/                 FastAPI monolith, worker, connectors, scoring, trust
+    app/
+      collection/      Source adapters and consent scopes
+      inference/       Jev decisions and OpenRouter reasoning
+      scoring/         Rubrics, deterministic matching, evaluation
+      trust/           SD-JWT issuance, holder binding, verification
+      evaluation/      Synthetic profile generator and metrics harness
+  web/                 Next.js app (candidate, employer, reviewer, verify)
+scripts/
+  seed_demo.py         Idempotent synthetic demo seeder
+  journey.py           End-to-end browser journey runner
+  verify_live_connectors.py
+docs/                  Architecture, product, trust, scoring and release contracts
+assets/                Icon and visual assets
+```
+
+## Documentation
+
+- [Architecture](docs/rp4-architecture.md) — design, boundaries and invariants
+- [Platform & RBAC](docs/00-platform.md) — auth, ownership, API conventions
+- [Collection & connectors](docs/01-collection.md) — sources, consent, gaps
+- [Evidence analysis](docs/02-analysis.md) — validation, findings, review
+- [Scoring](docs/03-scoring.md) — anchored rubric and arithmetic
+- [Trust & wallet](docs/04-trust.md) — SD-JWT profile, selective disclosure
+- [Product](docs/05-product.md) — screens, journeys, visual language
+- [Assistant & match map](docs/05b-assistant.md) — search and inference rules
+- [Evaluation & release](docs/06-release.md) — connector status, acceptance, harness
+
+## Principles
+
+- Consent and scoped authorization before every provider read.
+- Deterministic scoring and human decisions — models never decide hiring outcomes.
+- Real cryptography and real product behaviour — no mock verdicts or fabricated
+  results.
+- Strict allowlists for inference: no raw user text, identity data, private
+  notes or credentials reach a model.
+- Synthetic inputs in competition mode; the same code paths run for every mode.
+
+---
+
+<p align="center"><sub>Built for the Incursion 2027 — Track 1: Rogue Protocol hackathon.</sub></p>
