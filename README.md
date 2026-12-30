@@ -66,36 +66,107 @@ can never make a hiring decision.
 
 ## Architecture
 
+Fieldmark is a **modular monolith**: one FastAPI application owns every domain
+rule, one Next.js app owns every screen, and PostgreSQL owns all durable state.
+There is no separate queue, vector store or graph database — a single in-process
+worker drains durable jobs and leases from Postgres.
+
+### System overview
+
 ```mermaid
-flowchart LR
-  R[Role & invitation] --> C[Candidate intake & consent]
-  W[Standalone passport] --> C
-  C --> A[Source adapters & Rings replay]
-  A --> D[Private immutable observations]
-  D --> G[Deterministic validation & evidence graph]
-  G --> J[Jev: relevance, priority, triage]
-  G --> L[OpenRouter reasoning: EN/HI summaries]
-  G --> V[Claims & deterministic scoring]
-  V --> H[Human review queue]
-  H --> P[Candidate disclosure preview]
-  P --> I[Signed blind SD-JWT card]
-  I --> T[Public integrity verification]
-  I --> E[Consenting employer view]
-  E --> Q[Identity request]
-  Q -->|candidate approves| B[Audience-bound presentation]
+flowchart TB
+  WEB["Next.js 16 web app<br/>candidate · employer · reviewer · public verify"]
+
+  subgraph API["FastAPI monolith · all routes under /v1"]
+    AUTH["Auth, RBAC & consent"]
+    COL["Collection & source adapters"]
+    TRUST["Trust · SD-JWT issue, reveal & verify"]
+    EMPL["Employer & candidate services"]
+    PIPE["LangGraph evidence pipeline"]
+    SCORE["Deterministic scoring"]
+  end
+
+  WORKER["In-process worker<br/>durable Postgres jobs & leases"]
+  DB[("PostgreSQL 18<br/>RLS on private evidence")]
+  KEYS["Issuer keys<br/>key file or issuer_keys table"]
+  SOURCES["Authorized sources<br/>GitHub · GitLab · Codeforces · AtCoder<br/>Hugging Face · PyPI"]
+  RINGS["Synthetic Rings replay"]
+  AI["Jev + OpenRouter<br/>closed allowlists only"]
+
+  WEB -->|"/v1 proxy"| AUTH
+  AUTH --> COL
+  AUTH --> TRUST
+  AUTH --> EMPL
+  COL --> SOURCES
+  COL --> RINGS
+  COL -->|"immutable observations"| DB
+  COL -->|"enqueue collection"| WORKER
+  WORKER --> PIPE
+  PIPE -->|"relevance · priority · triage"| AI
+  AI -->|"validated facts & summaries"| PIPE
+  PIPE --> SCORE
+  SCORE --> DB
+  PIPE --> DB
+  TRUST --> KEYS
+  TRUST --> DB
+  EMPL --> DB
 ```
 
-| Module | Responsibility |
-| --- | --- |
-| `apps/api/app/collection` | Provider adapters, consent scopes, synthetic Rings replay |
-| `apps/api/app/inference` | Jev decisions and OpenRouter reasoning with allowlists |
-| `apps/api/app/scoring` | Versioned rubrics, anchored matching, deterministic arithmetic |
-| `apps/api/app/trust` | Issuer keys, SD-JWT issuance, holder binding, verification |
-| `apps/api/app/employer.py` | Roles, pipeline stages, notes, feedback, analytics |
-| `apps/api/app/passports.py` | Candidate workspace, sharing, reveal grants |
-| `apps/api/app/collection/api.py`, `inference/brief.py` | Review queue and adjudication endpoints |
-| `apps/api/app/evaluation` | Synthetic generator, metrics, reproducible harness |
-| `apps/web` | Next.js candidate, employer, reviewer and public verification UI |
+### Credential and disclosure lifecycle
+
+```mermaid
+sequenceDiagram
+  actor C as Candidate
+  participant F as Fieldmark API
+  actor V as Public verifier
+  actor E as Employer
+
+  C->>F: Approve sources & scope
+  F-->>C: Evidence preview + deterministic result
+  Note over F: Validation → optional human review → scoring
+  C->>F: Share blind card
+  F-->>V: Signed SD-JWT card at /verify/{handle}
+  Note over V: Checks issuer signature, status, limits & fields
+  E->>F: View blind card & request identity
+  F-->>C: Consent request (name / college)
+  C->>F: Approve recipient-bound grant
+  F-->>E: Holder-bound presentation with released fields only
+```
+
+### Module map
+
+| Module | Owns | Key files |
+| --- | --- | --- |
+| **Platform** | Auth, workspaces, RBAC, API bootstrap | `app/main.py`, `app/identity.py`, `app/db.py` |
+| **Collection** | Consent scopes, provider adapters, Rings replay, review endpoints | `app/collection/` |
+| **Inference** | Jev relevance/priority/triage, OpenRouter summaries and briefs | `app/inference/` |
+| **Analysis & scoring** | Deterministic validation, evidence graph, versioned rubrics, arithmetic | `app/validation/`, `app/scoring/` |
+| **Trust** | Issuer keys, SD-JWT issuance, holder binding, recipient-bound reveals | `app/trust/` |
+| **Passports** | Candidate workspace, sharing, disclosure preview, access grants | `app/passports.py` |
+| **Employer** | Roles, invitations, pipeline stages, notes, feedback, analytics | `app/employer.py` |
+| **Evaluation** | Seeded synthetic profiles, metrics, reproducible harness | `app/evaluation/` |
+| **Web** | Candidate, employer, reviewer and public verification surfaces | `apps/web/` |
+
+### Architectural guarantees
+
+- **Server authoritative** — every read and mutation is authenticated and
+  authorized by the API; browser state is limited to interactions and unsaved
+  edits.
+- **Consent before collection** — no provider is read without an explicit,
+  scoped, expiring consent, and withdrawal revokes access before data is purged.
+- **Deterministic core, bounded AI** — scoring, verdicts, cryptography and
+  hiring decisions never depend on a model. Jev and OpenRouter receive only
+  closed, allowlisted facts; invalid output is rejected and provider failures
+  surface as explicit `unresolved` or `disabled` states.
+- **Versioned, immutable stages** — evidence, analyses, role rubrics and cards
+  flow as immutable revisions; changes create new versions rather than mutating
+  history.
+- **Cryptography stays server-owned** — cards are OWF SD-JWTs with Ed25519 issuer
+  signatures and EC P-256 holder binding; identity fields are released only
+  through candidate-approved, audience-bound grants.
+- **One data store** — PostgreSQL 18 holds jobs, records, grants and private
+  evidence (row-level security on `observations` and `batches`), keeping
+  deployment and recovery simple.
 
 For the full design, see [docs/rp4-architecture.md](docs/rp4-architecture.md) and
 the module contracts under [`docs/`](docs/).
