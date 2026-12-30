@@ -1,12 +1,9 @@
 <p align="center">
-  <img src="assets/icon.svg" width="84" height="84" alt="Fieldmark icon">
+  <img src="assets/icon.svg" width="72" height="72" alt="Fieldmark icon">
 </p>
 
-<h1 align="center">Fieldmark</h1>
-
 <p align="center">
-  <strong>Verified proof of work for hiring.</strong><br>
-  Turn real engineering activity into a tamper-evident, consent-first skill record.
+  <img src="assets/banner.png" width="100%" alt="Fieldmark — Verified proof of work">
 </p>
 
 <p align="center">
